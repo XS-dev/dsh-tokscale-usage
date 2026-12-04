@@ -593,6 +593,34 @@ window.__ModuleLoader__.load({
       [data-tokscale-usage] .tu-heat-cell:hover { outline: 1px solid color-mix(in oklab, var(--tu-ink) 40%, transparent); }
       [data-tokscale-usage] .tu-heat-cell.in-window { outline: 1px solid color-mix(in oklab, var(--tu-accent) 60%, transparent); }
       [data-tokscale-usage] .tu-heat-cell.selected, [data-tokscale-usage] .tu-heat-cell.linked { outline: 2px solid var(--tu-ink); }
+      [data-tokscale-usage] .tu-cal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; font-size: var(--tu-fs-1); color: var(--tu-ink-3); text-align: center; user-select: none; margin-top: 6px; }
+      [data-tokscale-usage] .tu-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 4px; }
+      [data-tokscale-usage] .tu-cal-cell {
+        appearance: none;
+        font: inherit;
+        color: var(--tu-ink);
+        background: var(--tu-s1);
+        border: 1px solid var(--tu-line);
+        border-radius: var(--tu-r-md);
+        padding: 5px 7px 6px;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: stretch;
+        text-align: left;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        transition: border-color var(--tu-d1) var(--tu-ease), background-color var(--tu-d1) var(--tu-ease), transform 90ms var(--tu-ease);
+      }
+      [data-tokscale-usage] .tu-cal-cell:hover:not(:disabled) { border-color: var(--tu-accent); background: var(--tu-s2); }
+      [data-tokscale-usage] .tu-cal-cell:active:not(:disabled) { transform: scale(.98); }
+      [data-tokscale-usage] .tu-cal-cell.is-empty { color: var(--tu-ink-3); background: color-mix(in oklab, var(--tu-s1) 60%, var(--tu-s0)); }
+      [data-tokscale-usage] .tu-cal-cell.is-future { opacity: .38; cursor: not-allowed; }
+      [data-tokscale-usage] .tu-cal-cell.is-in-window { background: color-mix(in oklab, var(--tu-accent) 7%, var(--tu-s1)); border-color: color-mix(in oklab, var(--tu-accent) 32%, var(--tu-line)); }
+      [data-tokscale-usage] .tu-cal-cell.is-selected { border-color: var(--tu-accent); background: var(--tu-accent-soft); box-shadow: inset 0 0 0 1px var(--tu-accent); }
+      [data-tokscale-usage] .tu-cal-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
       [data-tokscale-usage] .tu-row-btn {
         width: 100%;
         text-align: left;
@@ -1041,7 +1069,7 @@ window.__ModuleLoader__.load({
     // =========================================================================
     // 5. Memoized Studio Visualization Components
     // =========================================================================
-    const KpiStrip = memo(function KpiStrip({ m, daily, hourly, periodDelta, monthlyProjection, execProfile, tm, tp, fallback, activeAgentsCount, activeModelsCount, workspacesCount, totalTasks, actions }) {
+    const KpiStrip = memo(function KpiStrip({ m, daily, hourly, periodDelta, monthlyProjection, execProfile, tm, tp, fallback, isSingleDayWindow, scanning, missingClients, activeAgentsCount, activeModelsCount, workspacesCount, totalTasks, actions }) {
       const decodeTps = tp?.decodeTokensPerSec;
       const engineTps = tp?.engineTokensPerSec;
       const avgTps = decodeTps ?? engineTps ?? tp?.avgTokensPerSec;
@@ -1049,6 +1077,8 @@ window.__ModuleLoader__.load({
       const costPeakDay = daily.reduce((pk, d) => (!pk || (d.cost || 0) > (pk.cost || 0) ? d : pk), null);
 
       const hourlyPts = Array.isArray(hourly) && hourly.some(x => (x?.totalTokens || 0) > 0) ? hourly.map(x => x.totalTokens || 0) : null;
+      const hourlySumTokens = Array.isArray(hourly) ? hourly.reduce((s, x) => s + (Number(x?.totalTokens) || 0), 0) : 0;
+      const hourlySumCost = Array.isArray(hourly) ? hourly.reduce((s, x) => s + (Number(x?.cost) || 0), 0) : 0;
       const tokenSpark = renderSparkline(daily.length >= 2 ? daily.slice(-14).map(d => d.totalTokens || 0) : (hourlyPts || []), C.accent);
       const costSpark = renderSparkline(daily.length >= 2 ? daily.slice(-14).map(d => d.cost || 0) : (Array.isArray(hourly) && hourly.some(x => (x?.cost || 0) > 0) ? hourly.map(x => x.cost || 0) : []), C.spend);
 
@@ -1091,37 +1121,55 @@ window.__ModuleLoader__.load({
       if (costPeakDay && costPeakDay.cost > 0) costSubParts.push(t(`峰值 ${costPeakDay.date.slice(5)}`, `Peak ${costPeakDay.date.slice(5)}`));
       const costSubtitle = costSubParts.join(' · ') || t('tokscale 估算 (非账单)', 'tokscale estimate');
 
-      const useSessionFallbackOnHero = (m.totalTokens === 0 || m.totalTokens == null) && fallback?.totalTokens > 0;
-      const tokenSubtitle = useSessionFallbackOnHero
-        ? t(`≈ 会话日志捕获 (${fallback.clients.join(', ')})`, `≈ From ${fallback.sessionCount} live session logs`)
-        : `${t('输入', 'In')} ${compact(m.input)} · ${t('推理', 'Reas')} ${compact(m.reasoning)} · ${t('输出', 'Out')} ${compact(m.output)}`;
+      const needsFallback = m.totalTokens === 0 || m.totalTokens == null;
+      const useHourlyFallbackOnHero = needsFallback && Boolean(isSingleDayWindow) && hourlySumTokens > 0;
+      const useSessionFallbackOnHero = needsFallback && !useHourlyFallbackOnHero && fallback?.totalTokens > 0;
+      const effectiveDelta = needsFallback && (scanning || useHourlyFallbackOnHero || useSessionFallbackOnHero)
+        ? (periodDelta?.unavailable ? periodDelta : { unavailable: 'scan-incomplete', missingClients: missingClients || fallback?.clients || [] })
+        : periodDelta;
+      const tokenSubtitle = useHourlyFallbackOnHero
+        ? t('≈ 今日分时日志汇总 (同步中)', '≈ From today\'s hourly logs (syncing)')
+        : useSessionFallbackOnHero
+          ? t(`≈ 跨天会话累计 (${fallback.clients.join(', ')})`, `≈ Session cumulative (${fallback.sessionCount} live logs)`)
+          : `${t('输入', 'In')} ${compact(m.input)} · ${t('推理', 'Reas')} ${compact(m.reasoning)} · ${t('输出', 'Out')} ${compact(m.output)}`;
+      const effCostSubtitle = useHourlyFallbackOnHero && hourlySumCost > 0
+        ? t('≈ 今日分时日志估算 (同步中)', '≈ Hourly log est. (syncing)')
+        : costSubtitle;
 
       const cards = [
         {
           id: 'tokens',
           hero: true,
           name: t('总 Token', 'Total tokens'),
-          valNode: useSessionFallbackOnHero
-            ? h('span', { className: 'tu-num' }, '≈ ' + compact(fallback.totalTokens))
-            : Number.isFinite(m.totalTokens)
-              ? h(AnimatedNumber, { value: m.totalTokens, format: compact })
-              : h('span', { className: 'tu-num' }, '—'),
-          valTitle: useSessionFallbackOnHero
-            ? t(`引擎扫描未完成，当前显示会话日志累计值 ${num(fallback.totalTokens)}`, `Engine scan incomplete; showing session log cumulative ${num(fallback.totalTokens)}`)
-            : num(m.totalTokens),
+          valNode: useHourlyFallbackOnHero
+            ? h('span', { className: 'tu-num' }, '≈ ' + compact(hourlySumTokens))
+            : useSessionFallbackOnHero
+              ? h('span', { className: 'tu-num' }, '≈ ' + compact(fallback.totalTokens))
+              : Number.isFinite(m.totalTokens)
+                ? h(AnimatedNumber, { value: m.totalTokens, format: compact })
+                : h('span', { className: 'tu-num' }, '—'),
+          valTitle: useHourlyFallbackOnHero
+            ? t(`引擎扫描未完成，当前显示今日分时日志汇总 ${num(hourlySumTokens)}`, `Engine scan incomplete; showing today's hourly log sum ${num(hourlySumTokens)}`)
+            : useSessionFallbackOnHero
+              ? t(`引擎扫描未完成，当前显示跨天会话累计值 ${num(fallback.totalTokens)}（非单日增量）`, `Engine scan incomplete; showing multi-day session cumulative ${num(fallback.totalTokens)}`)
+              : num(m.totalTokens),
           sub: tokenSubtitle,
           visual: totalMiniBar,
-          badge: renderDeltaBadge(periodDelta?.tokenDeltaPct, periodDelta, 'tokens'),
+          badge: renderDeltaBadge(effectiveDelta?.tokenDeltaPct, effectiveDelta, 'tokens'),
         },
         {
           id: 'cost',
           hero: true,
           name: t('估算费用', 'Est. cost'),
-          valNode: Number.isFinite(m.cost) ? h(AnimatedNumber, { value: m.cost, format: shortCost }) : h('span', { className: 'tu-num' }, '—'),
-          valTitle: Number.isFinite(m.cost) ? `${cost(m.cost)} — ${t('基于 tokscale 模型定价估算，非实际账单', 'tokscale model pricing estimate, not a bill')}` : undefined,
-          sub: costSubtitle,
+          valNode: useHourlyFallbackOnHero && hourlySumCost > 0
+            ? h('span', { className: 'tu-num' }, '≈ ' + shortCost(hourlySumCost))
+            : Number.isFinite(m.cost) ? h(AnimatedNumber, { value: m.cost, format: shortCost }) : h('span', { className: 'tu-num' }, '—'),
+          valTitle: useHourlyFallbackOnHero && hourlySumCost > 0
+            ? `${cost(hourlySumCost)} — ${t('基于今日分时日志估算（扫描同步中）', 'Estimated from today\'s hourly logs while sync runs')}`
+            : Number.isFinite(m.cost) ? `${cost(m.cost)} — ${t('基于 tokscale 模型定价估算，非实际账单', 'tokscale model pricing estimate, not a bill')}` : undefined,
+          sub: effCostSubtitle,
           visual: costSpark,
-          badge: renderDeltaBadge(periodDelta?.costDeltaPct, periodDelta, 'cost'),
+          badge: renderDeltaBadge(effectiveDelta?.costDeltaPct, effectiveDelta, 'cost'),
         },
         {
           id: 'cache',
@@ -1196,8 +1244,8 @@ window.__ModuleLoader__.load({
       h('div', { style: { fontSize: 'var(--tu-fs-xs)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } },
         h('strong', { style: { color: ink(C.warn, 76) } }, t('部分引擎扫描未完成 · 已启用会话日志即时兜底', 'Partial scan · showing live session-log fallback')),
         h('span', { style: { color: C.muted } },
-          t(`已从本地日志捕获 ${fallback.sessionCount} 个活跃会话（会话累计口径 ≈ ${compact(fallback.totalTokens)} tokens）`,
-            `Captured ${fallback.sessionCount} active sessions from local logs (cumulative ≈ ${compact(fallback.totalTokens)} tokens)`))),
+          t(`已从本地日志捕获 ${fallback.sessionCount} 个活跃会话（跨天会话累计 ≈ ${compact(fallback.totalTokens)} tokens，非单日增量）`,
+            `Captured ${fallback.sessionCount} active sessions (multi-day session cumulative ≈ ${compact(fallback.totalTokens)} tokens, not single-day total)`))),
       h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
         ...missing.map(c => h('button', {
           key: c,
@@ -1253,6 +1301,7 @@ window.__ModuleLoader__.load({
       const x = item ? Math.round(xAt(activeIndex)) : 0;
       const tipW = 248;
       const tx = Math.max(4, Math.min(Math.max(4, W - tipW - 4), x > W * 0.58 ? x - tipW - 14 : x + 14));
+      const isMultiDayBucket = Boolean(item?.sinceDate && item?.untilDate && item.sinceDate !== item.untilDate);
 
       return h(React.Fragment, null,
         h('div', {
@@ -1273,7 +1322,7 @@ window.__ModuleLoader__.load({
         item
           ? h(React.Fragment, null,
               h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, fontWeight: 600 } },
-                h('span', { className: 'tu-num', style: { color: C.accentInk } }, (isPinned ? '📌 ' : '') + (item.date || item.hour)),
+                h('span', { className: 'tu-num', style: { color: C.accentInk } }, (isPinned ? '📌 ' : '') + (item.displayDate || item.date || item.hour)),
                 valUnit(compact(item.visibleTokens ?? item.totalTokens), 'tok')),
               h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '2px 8px', color: C.muted, fontSize: 'var(--tu-fs-2xs)' } },
                 Number.isFinite(item.visibleCost ?? item.cost) && (item.visibleCost ?? item.cost) > 0
@@ -1296,16 +1345,103 @@ window.__ModuleLoader__.load({
                 : null,
               !showHourly && item.date
                 ? h('div', { style: { fontSize: 'var(--tu-fs-2xs)', color: C.ink3, paddingTop: 2 } },
-                    isPinned ? t('已锁定检视 · 单击取消 · 双击跳转单日', 'Pinned · Click to unpin · Double-click day') : t('单击锁定检视 · 双击跳转单日', 'Click to pin · Double-click day to filter'))
+                    isMultiDayBucket
+                      ? (isPinned ? t('已锁定检视 · 单击取消 · 双击按区间跳转', 'Pinned · Click to unpin · Double-click period') : t('单击锁定检视 · 双击按区间跳转', 'Click to pin · Double-click period to filter'))
+                      : (isPinned ? t('已锁定检视 · 单击取消 · 双击跳转单日', 'Pinned · Click to unpin · Double-click day') : t('单击锁定检视 · 双击跳转单日', 'Click to pin · Double-click day to filter')))
                 : null)
           : null));
     });
+
+    function aggregateDailySeries(rows, granularity) {
+      if (granularity === 'day' || !Array.isArray(rows) || !rows.length) return rows;
+      const buckets = new Map();
+      const weekKeyOf = dateStr => {
+        const dt = new Date(`${dateStr}T00:00:00Z`);
+        if (Number.isNaN(dt.getTime())) return dateStr;
+        const shift = (dt.getUTCDay() + 6) % 7;
+        dt.setUTCDate(dt.getUTCDate() - shift);
+        return dt.toISOString().slice(0, 10);
+      };
+      for (const d of rows) {
+        if (!d?.date) continue;
+        const key = granularity === 'month' ? d.date.slice(0, 7) : weekKeyOf(d.date);
+        let b = buckets.get(key);
+        if (!b) {
+          b = {
+            date: key,
+            sinceDate: d.date,
+            untilDate: d.date,
+            axisLabel: granularity === 'month' ? key : key.slice(5),
+            displayDate: key,
+            totalTokens: 0,
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            reasoning: 0,
+            cost: 0,
+            messages: 0,
+            byClient: {},
+          };
+          buckets.set(key, b);
+        }
+        if (d.date < b.sinceDate) b.sinceDate = d.date;
+        if (d.date > b.untilDate) b.untilDate = d.date;
+        b.totalTokens += Number(d.totalTokens) || 0;
+        b.input += Number(d.input) || 0;
+        b.output += Number(d.output) || 0;
+        b.cacheRead += Number(d.cacheRead) || 0;
+        b.cacheWrite += Number(d.cacheWrite) || 0;
+        b.reasoning += Number(d.reasoning) || 0;
+        b.cost += Number(d.cost) || 0;
+        b.messages += Number(d.messages) || 0;
+        if (d.byClient && typeof d.byClient === 'object') {
+          for (const [cn, cv] of Object.entries(d.byClient)) {
+            b.byClient[cn] = (b.byClient[cn] || 0) + (Number(cv) || 0);
+          }
+        }
+      }
+      return [...buckets.values()]
+        .sort((a, b) => a.sinceDate.localeCompare(b.sinceDate))
+        .map(b => ({
+          ...b,
+          displayDate: granularity === 'month'
+            ? b.date
+            : (b.sinceDate === b.untilDate ? b.sinceDate : `${b.sinceDate} ~ ${b.untilDate}`),
+        }));
+    }
+
+    function computeCacheHitAxis(items) {
+      const rates = items
+        .filter(d => ((d.input || 0) + (d.cacheRead || 0) + (d.cacheWrite || 0)) > 0)
+        .map(d => d.hitRate)
+        .filter(r => Number.isFinite(r) && r >= 0 && r <= 1);
+      if (!rates.length) return { min: 0, max: 1, step: 0.25 };
+      const rawMin = Math.min(...rates);
+      const rawMax = Math.max(...rates);
+      const rawSpan = rawMax - rawMin;
+      if (rawSpan < 0.005) {
+        const min = Math.max(0, Math.floor((rawMin - 0.02) * 100) / 100);
+        const max = Math.min(1, Math.ceil((rawMax + 0.02) * 100) / 100);
+        return { min, max: max > min ? max : Math.min(1, min + 0.04), step: (max - min) / 4 };
+      }
+      const pad = Math.max(0.005, rawSpan * 0.15);
+      const lo = Math.max(0, rawMin - pad);
+      const hi = Math.min(1, rawMax + pad);
+      const steps = [0.005, 0.01, 0.02, 0.025, 0.05, 0.1, 0.25];
+      const step = steps.find(s => (hi - lo) / s <= 5) || 0.25;
+      const min = Math.max(0, Math.floor(lo / step) * step);
+      let max = Math.min(1, Math.ceil(hi / step) * step);
+      if (max - min < 0.01) max = Math.min(1, min + 0.04);
+      return { min, max, step };
+    }
 
     const SvgTrendWorkbench = memo(function SvgTrendWorkbench({
       daily, hourly, m, meta, agentOrder, clientColorMap, monthlyProjection, hover, actions,
       requestedMode, isSingleDayWindow, canExitSingleDay,
     }) {
       const [mode, setMode] = useState('auto'); // 'auto' | 'stacked' | 'cumulative' | 'cacheHit' | 'hourly'
+      const [granularity, setGranularity] = useState('day'); // 'day' | 'week' | 'month'
       const [zoom, setZoom] = useState('recent60');
       const [hiddenAgents, setHiddenAgents] = useState(() => []);
       const [boxRef, W] = useElementWidth(660);
@@ -1318,7 +1454,7 @@ window.__ModuleLoader__.load({
       // Clear local pinned slot whenever chart dataset or mode changes
       useEffect(() => {
         if (hover.get().pinnedIdx != null) hover.set({ pinnedIdx: null, idx: null });
-      }, [daily, hourly, mode, zoom, hover]);
+      }, [daily, hourly, mode, granularity, zoom, hover]);
 
       const hasHourly = Array.isArray(hourly) && hourly.some(x => (x?.totalTokens || 0) > 0);
       const effMode = mode === 'auto'
@@ -1326,8 +1462,13 @@ window.__ModuleLoader__.load({
         : (mode === 'hourly' && !hourly.length ? 'stacked' : mode);
       const showHourly = effMode === 'hourly' && hourly.length > 0;
       const isSingleDaySummaryOnly = Boolean(isSingleDayWindow && !showHourly && daily.length <= 1);
-      const canZoom = !showHourly && !isSingleDayWindow && daily.length > 60;
-      const baseDaily = canZoom && zoom === 'recent60' ? daily.slice(-60) : daily;
+      const canAggregate = !showHourly && !isSingleDayWindow && daily.length >= 2;
+      const effGranularity = canAggregate ? granularity : 'day';
+      const canZoom = !showHourly && !isSingleDayWindow && effGranularity === 'day' && daily.length > 60;
+      const baseDaily = useMemo(() => {
+        if (effGranularity !== 'day') return aggregateDailySeries(daily, effGranularity);
+        return canZoom && zoom === 'recent60' ? daily.slice(-60) : daily;
+      }, [daily, effGranularity, canZoom, zoom]);
       const hiddenSet = useMemo(() => new Set(hiddenAgents), [hiddenAgents]);
 
       const toggleHiddenAgent = name => {
@@ -1467,8 +1608,10 @@ window.__ModuleLoader__.load({
           return Math.max(...enrichedDaily.map(d => Math.max(d.visibleTokens || 0, d.ma7Tokens || 0)), 1);
         })();
 
-        const yAxis = effMode === 'cacheHit' ? { max: 1, step: 0.25 } : niceAxis(rawPrimaryMax, 4);
-        const yAt = v => padT + mainH - Math.max(0, Math.min(1, v / (yAxis.max || 1))) * mainH;
+        const yAxis = effMode === 'cacheHit' ? computeCacheHitAxis(enrichedDaily) : niceAxis(rawPrimaryMax, 4);
+        const yMin = yAxis.min || 0;
+        const ySpan = (yAxis.max - yMin) || 1;
+        const yAt = v => padT + mainH - Math.max(0, Math.min(1, (v - yMin) / ySpan)) * mainH;
 
         const spendAxis = hasSpendSubLane ? niceAxis(maxSubLaneCost, 2) : null;
         const ySpendAt = v => subTopY + subH - Math.max(0, Math.min(1, v / (spendAxis?.max || 1))) * subH;
@@ -1537,12 +1680,21 @@ window.__ModuleLoader__.load({
           hover.set({ pinnedIdx: nextPin, idx: nextPin ?? idx, pinnedDate: nextDate, date: chartItems[idx]?.date || null });
         };
 
+        const drillBucket = item => {
+          if (!item) return;
+          if (item.sinceDate && item.untilDate && item.sinceDate !== item.untilDate && actions.pickWindow) {
+            actions.pickWindow(item.sinceDate, item.untilDate);
+          } else if (item.sinceDate || item.date) {
+            actions.pickDate(item.sinceDate || item.date);
+          }
+        };
+
         const handlePointerDoubleClick = e => {
           if (showHourly) return;
           const idx = slotIndexFromEvent(e);
           if (idx != null && chartItems[idx]?.date) {
             hover.set({ pinnedIdx: null, pinnedDate: null });
-            actions.pickDate(chartItems[idx].date);
+            drillBucket(chartItems[idx]);
           }
         };
 
@@ -1561,7 +1713,7 @@ window.__ModuleLoader__.load({
             hover.set({ idx: next, date: chartItems[next]?.date || null });
           } else if ((e.key === 'Enter' || e.key === ' ') && cur != null && chartItems[cur]?.date) {
             e.preventDefault();
-            actions.pickDate(chartItems[cur].date);
+            drillBucket(chartItems[cur]);
           }
         };
 
@@ -1593,11 +1745,11 @@ window.__ModuleLoader__.load({
         // Main lane horizontal gridlines & Y-axis labels
         ...[0, 0.25, 0.5, 0.75, 1].map(frac => {
           const y = crisp(padT + (1 - frac) * mainH);
-          const val = yAxis.max * frac;
+          const val = yMin + ySpan * frac;
           const leftLabel = effMode === 'cumulative'
             ? shortCost(val)
             : effMode === 'cacheHit'
-              ? `${Math.round(val * 100)}%`
+              ? `${Number((val * 100).toFixed(ySpan * 100 <= 8 ? 1 : 0))}%`
               : compact(val);
           return h('g', { key: frac },
             h('line', { x1: padL, y1: y, x2: W - padR, y2: y, className: frac === 0 ? 'tu-baseline' : 'tu-grid-line' }),
@@ -1756,7 +1908,7 @@ window.__ModuleLoader__.load({
         ...xTickIndices.map(idx => {
           const item = chartItems[idx];
           if (!item) return null;
-          const raw = item.date ? item.date.slice(5) : item.hour;
+          const raw = item.axisLabel || (item.date ? item.date.slice(5) : item.hour);
           return h('text', {
             key: idx,
             x: xAt(idx),
@@ -1808,9 +1960,19 @@ window.__ModuleLoader__.load({
 
       const trendTitle = showHourly
         ? (isSingleDayWindow ? t('24h 分时用量趋势', '24h intraday trend') : t('24h 时段叠加分布', '24h hourly profile'))
-        : (isSingleDaySummaryOnly ? t('单日用量全景分布', 'Single-day usage profile') : t('每日用量与费用趋势', 'Daily usage & spend trend'));
+        : (isSingleDaySummaryOnly
+            ? t('单日用量全景分布', 'Single-day usage profile')
+            : effGranularity === 'week'
+              ? t('每周用量与费用趋势', 'Weekly usage & spend trend')
+              : effGranularity === 'month'
+                ? t('每月用量与费用趋势', 'Monthly usage & spend trend')
+                : t('每日用量与费用趋势', 'Daily usage & spend trend'));
 
-      const trendMetaNode = h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
+      const granularityOptions = canAggregate
+        ? [['day', t('日', 'Day')], ['week', t('周', 'Week')], ['month', t('月', 'Month')]]
+        : null;
+
+      const trendMetaNode = h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
         canExitSingleDay
           ? h('button', {
               type: 'button',
@@ -1819,9 +1981,16 @@ window.__ModuleLoader__.load({
               style: { padding: '1px 8px', borderRadius: 999 },
             }, t('← 返回多日范围', '← Back to range'))
           : null,
+        granularityOptions
+          ? h(Segmented, { options: granularityOptions, value: effGranularity, onChange: setGranularity, ariaLabel: t('趋势时间粒度', 'Trend granularity') })
+          : null,
         showHourly
           ? t('00:00–23:00 平滑曲线 · 单击锁定检视', '00:00–23:00 smooth curve · Click to pin')
-          : (!isSingleDaySummaryOnly ? t('单击锁定检视 · 双击按日跳转', 'Click to pin · Double-click day to filter') : null),
+          : (!isSingleDaySummaryOnly
+              ? (effGranularity === 'day'
+                  ? t('单击锁定检视 · 双击按日跳转', 'Click to pin · Double-click day to filter')
+                  : t('单击锁定检视 · 双击按区间跳转', 'Click to pin · Double-click period to filter'))
+              : null),
         canZoom
           ? h('button', {
               type: 'button',
@@ -1934,6 +2103,218 @@ window.__ModuleLoader__.load({
                 h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted, lineHeight: 1 } }, wdLabels[wi]));
               })))
         : null);
+    });
+
+    function shiftCalendarMonth(ym, delta) {
+      const [y, m] = String(ym || '').split('-').map(Number);
+      if (!y || !m) return ym;
+      const dt = new Date(Date.UTC(y, m - 1 + delta, 1));
+      return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function shiftYmdDate(ymd, delta) {
+      const [y, m, d] = String(ymd || '').split('-').map(Number);
+      if (!y || !m || !d) return '';
+      const dt = new Date(Date.UTC(y, m - 1, d + delta));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function localTodayYmd() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    const UsageCalendarCard = memo(function UsageCalendarCard({ calendarDays, heatmap, daily, selectedDay, windowRange, actions }) {
+      const todayStr = localTodayYmd();
+      const dayMap = useMemo(() => {
+        const map = new Map();
+        const mergeRow = r => {
+          if (!r?.date) return;
+          const tok = Number(r.tokens ?? r.totalTokens) || 0;
+          const cst = Number(r.cost) || 0;
+          const msg = Number(r.messages) || 0;
+          const prev = map.get(r.date);
+          if (!prev || tok > prev.tokens) {
+            map.set(r.date, { date: r.date, tokens: tok, cost: cst, messages: msg, intensity: Number(r.intensity) || prev?.intensity || 0 });
+          }
+        };
+        for (const r of (Array.isArray(heatmap) ? heatmap : [])) mergeRow(r);
+        for (const r of (Array.isArray(daily) ? daily : [])) mergeRow(r);
+        for (const r of (Array.isArray(calendarDays) ? calendarDays : [])) mergeRow(r);
+        const maxTok = [...map.values()].reduce((mx, d) => Math.max(mx, d.tokens), 0);
+        if (maxTok > 0) {
+          for (const d of map.values()) {
+            if (d.tokens > 0 && !d.intensity) {
+              const ratio = d.tokens / maxTok;
+              d.intensity = ratio > 0.75 ? 4 : ratio > 0.45 ? 3 : ratio > 0.18 ? 2 : 1;
+            }
+          }
+        }
+        return map;
+      }, [calendarDays, heatmap, daily]);
+
+      const defaultMonth = useMemo(() => {
+        if (selectedDay && selectedDay.length >= 7) return selectedDay.slice(0, 7);
+        const winUntil = windowRange?.untilDate;
+        if (winUntil && winUntil.length >= 7) return winUntil.slice(0, 7);
+        let latest = '';
+        for (const [dt, info] of dayMap.entries()) {
+          if (info.tokens > 0 && dt > latest) latest = dt;
+        }
+        return latest ? latest.slice(0, 7) : todayStr.slice(0, 7);
+      }, [selectedDay, windowRange, dayMap, todayStr]);
+
+      const [viewMonth, setViewMonth] = useState(() => defaultMonth);
+      const [collapsed, setCollapsed] = useState(false);
+
+      useEffect(() => {
+        if (selectedDay && selectedDay.length >= 7) setViewMonth(selectedDay.slice(0, 7));
+      }, [selectedDay]);
+
+      const effMonth = /^\d{4}-\d{2}$/.test(viewMonth) ? viewMonth : todayStr.slice(0, 7);
+      const [yr, mo] = effMonth.split('-').map(Number);
+      const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+      const firstWeekday = (new Date(Date.UTC(yr, mo - 1, 1)).getUTCDay() + 6) % 7; // Mon=0..Sun=6
+      const wdNames = [t('一', 'Mon'), t('二', 'Tue'), t('三', 'Wed'), t('四', 'Thu'), t('五', 'Fri'), t('六', 'Sat'), t('日', 'Sun')];
+
+      let monthTokens = 0, monthCost = 0, activeDays = 0;
+      const monthCells = [];
+      for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+        const ymd = `${effMonth}-${String(dayNum).padStart(2, '0')}`;
+        const info = dayMap.get(ymd) || { date: ymd, tokens: 0, cost: 0, messages: 0, intensity: 0 };
+        if (info.tokens > 0) {
+          activeDays++;
+          monthTokens += info.tokens;
+          monthCost += info.cost;
+        }
+        monthCells.push({ dayNum, ymd, info });
+      }
+
+      const currentMonthStr = todayStr.slice(0, 7);
+      const winSince = windowRange?.sinceDate || '';
+      const winUntil = windowRange?.untilDate || '';
+      const hasMultiWindow = Boolean(winSince && winUntil && winSince < winUntil);
+      const stepAnchor = selectedDay || todayStr;
+      const prevDayYmd = shiftYmdDate(stepAnchor, -1);
+      const nextDayYmd = shiftYmdDate(stepAnchor, 1);
+      const canNextDay = Boolean(nextDayYmd && nextDayYmd <= todayStr);
+
+      const monthTitleText = t(`${yr}年${mo}月`, effMonth);
+      const metaNode = h('span', { className: 'tu-num' },
+        activeDays > 0
+          ? t(`本月活跃 ${activeDays} 天 · 合计 ${compact(monthTokens)} · ${shortCost(monthCost)} · 单击任意日期直达`,
+              `${activeDays} active d · ${compact(monthTokens)} · ${shortCost(monthCost)} · Click any day to inspect`)
+          : t('本月暂无记录 · 单击任意日期或右上角选日跳转', 'No activity this month · Click any day or pick a date'));
+
+      const controlsNode = h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' } },
+        h('button', {
+          type: 'button',
+          className: 'tu-btn',
+          title: t('前一天', 'Previous day'),
+          onClick: () => actions.pickDate(prevDayYmd),
+          style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
+        }, t('‹ 前一天', '‹ Prev d')),
+        canNextDay
+          ? h('button', {
+              type: 'button',
+              className: 'tu-btn',
+              title: t('后一天', 'Next day'),
+              onClick: () => actions.pickDate(nextDayYmd),
+              style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
+            }, t('后一天 ›', 'Next d ›'))
+          : null,
+        h('button', {
+          type: 'button',
+          className: 'tu-btn',
+          'aria-label': t('上个月', 'Previous month'),
+          onClick: () => setViewMonth(shiftCalendarMonth(effMonth, -1)),
+          style: { padding: '2px 8px' },
+        }, '‹'),
+        h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-2)', fontWeight: 600, minWidth: 68, textAlign: 'center' } }, monthTitleText),
+        h('button', {
+          type: 'button',
+          className: 'tu-btn',
+          'aria-label': t('下个月', 'Next month'),
+          disabled: effMonth >= currentMonthStr,
+          onClick: () => setViewMonth(shiftCalendarMonth(effMonth, 1)),
+          style: { padding: '2px 8px' },
+        }, '›'),
+        effMonth !== currentMonthStr
+          ? h('button', {
+              type: 'button',
+              className: 'tu-btn',
+              onClick: () => setViewMonth(currentMonthStr),
+              style: { padding: '2px 8px', fontSize: 'var(--tu-fs-1)' },
+            }, t('本月', 'This mo'))
+          : null,
+        h('input', {
+          type: 'date',
+          className: 'tu-btn',
+          'aria-label': t('快速选择日期', 'Pick date'),
+          value: selectedDay || '',
+          max: todayStr,
+          onChange: e => {
+            const v = e.target.value;
+            if (v) actions.pickDate(v);
+          },
+          style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
+        }),
+        h('button', {
+          type: 'button',
+          className: 'tu-btn',
+          'aria-expanded': !collapsed,
+          onClick: () => setCollapsed(c => !c),
+          style: { padding: '2px 8px', fontSize: 'var(--tu-fs-1)' },
+        }, collapsed ? t('展开日历', 'Expand') : t('收起', 'Hide')));
+
+      return h('section', { id: 'tu-sec-calendar', className: 'tu-card tu-enter' },
+        cardHead(t('用量日历', 'Usage calendar'), metaNode, controlsNode),
+        collapsed
+          ? null
+          : h(React.Fragment, null,
+              h('div', { className: 'tu-cal-head', 'aria-hidden': true },
+                ...wdNames.map(wd => h('span', { key: wd }, wd))),
+              h('div', { className: 'tu-cal-grid' },
+                ...Array.from({ length: firstWeekday }, (_, li) => h('span', { key: `pad-${li}`, 'aria-hidden': true })),
+                ...monthCells.map(({ dayNum, ymd, info }) => {
+                  const isSel = selectedDay === ymd;
+                  const isToday = ymd === todayStr;
+                  const isFuture = ymd > todayStr;
+                  const inWin = !isSel && hasMultiWindow && ymd >= winSince && ymd <= winUntil;
+                  const lvl = Math.min(4, Math.max(0, info.intensity || 0));
+                  const cls = 'tu-cal-cell'
+                    + (info.tokens === 0 ? ' is-empty' : '')
+                    + (isFuture ? ' is-future' : '')
+                    + (inWin ? ' is-in-window' : '')
+                    + (isSel ? ' is-selected' : '');
+                  return h('button', {
+                    key: ymd,
+                    type: 'button',
+                    disabled: isFuture,
+                    'aria-pressed': isSel,
+                    'aria-label': `${ymd}: ${compact(info.tokens)}`,
+                    className: cls,
+                    title: info.tokens > 0
+                      ? `${ymd}: ${compact(info.tokens)} (${num(info.tokens)}) · ${cost(info.cost)} · ${info.messages} msgs`
+                      : ymd,
+                    onClick: () => { if (!isFuture) actions.toggleDay(ymd, isSel); },
+                  },
+                  h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 } },
+                    h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-1)', fontWeight: isSel || isToday ? 600 : 500, color: isSel ? C.accentInk : undefined } }, String(dayNum)),
+                    isToday
+                      ? h('span', { style: { fontSize: 'var(--tu-fs-1)', padding: '0 4px', borderRadius: 4, background: C.accentSoft, color: C.accentInk, fontWeight: 600, lineHeight: 1.35 } }, t('今', 'Today'))
+                      : null),
+                  info.tokens > 0
+                    ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 1, marginTop: 2 } },
+                        h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-1)', fontWeight: 600, color: C.text, lineHeight: 1.2 } }, compact(info.tokens)),
+                        info.cost > 0
+                          ? h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-1)', color: C.muted, lineHeight: 1.15 } }, shortCost(info.cost))
+                          : null)
+                    : h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.ink3 } }, '—'),
+                  lvl > 0
+                    ? h('span', { className: 'tu-cal-bar', 'aria-hidden': true, style: { background: HEAT_COLORS[lvl] } })
+                    : null);
+                }))));
     });
 
     const TokenComposition = memo(function TokenComposition({ m, execProfile }) {
@@ -2746,7 +3127,7 @@ window.__ModuleLoader__.load({
     }
 
     const DeepWorkbench = memo(function DeepWorkbench({
-      workspaces, matrixData, execProfile, workspaceFilter, setWorkspaceFilter, clientColorMap, requestedTab, hover, actions,
+      workspaces, matrixData, execProfile, workspaceFilter, setWorkspaceFilter, clientColorMap, requestedTab, hasSessionFallback, hover, actions,
     }) {
       const [tab, setTab] = useState('workspaces'); // 'workspaces' | 'matrix' | 'execution'
       const [wsExpanded, setWsExpanded] = useState(false);
@@ -3094,7 +3475,11 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'tu-card tu-bento-card', style: { justifyContent: 'flex-start' } },
         cardHead(
           titleMap[effTab],
-          effTab === 'workspaces' ? t('单击锁定 · 双击过滤任务墙', 'Click pin · 2× filter tasks') : null,
+          effTab === 'workspaces'
+            ? (hasSessionFallback
+                ? t('活跃会话累计口径（非单日增量）· 单击锁定 · 双击过滤任务墙', 'Session cumulative (not single-day) · Click pin · 2× filter tasks')
+                : t('单击锁定 · 双击过滤任务墙', 'Click pin · 2× filter tasks'))
+            : null,
           tabOptions.length > 1
             ? h(Segmented, { options: tabOptions, value: effTab, onChange: setTab, ariaLabel: t('深度洞察视图', 'Deep workbench view') })
             : null,
@@ -3896,17 +4281,34 @@ window.__ModuleLoader__.load({
         });
       }, [load, sequence]);
 
+      const isModifiedView = filters.client !== 'all' || filters.model !== 'all' || filters.range !== 'today' || Boolean(workspaceFilter);
+      const canGoHome = isModifiedView || navHistory.length > 0;
+
+      const goHome = useCallback(() => {
+        setWorkspaceFilter('');
+        setNavHistory([]);
+        drilledDayRef.current = '';
+        prevRangeRef.current = { range: 'today', since: '', until: '' };
+        hover.set({ idx: null, pinnedIdx: null, date: null, pinnedDate: null, agent: null, model: null });
+        if (querySignature(filters) !== querySignature(initialFilters)) {
+          dispatchQuery(initialFilters, false);
+        }
+      }, [filters, dispatchQuery, hover]);
+
       useEffect(() => {
         if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
         const onKey = e => {
           if (e.altKey && e.key === 'ArrowLeft' && navHistory.length > 0) {
             e.preventDefault();
             goBack();
+          } else if (e.altKey && e.key === 'Home' && canGoHome) {
+            e.preventDefault();
+            goHome();
           }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-      }, [navHistory.length, goBack]);
+      }, [navHistory.length, goBack, canGoHome, goHome]);
 
       const drillToDay = useCallback(dateStr => {
         const isAlreadyThisDay = filters.range === 'custom' && filters.since === dateStr && filters.until === dateStr;
@@ -4052,6 +4454,7 @@ window.__ModuleLoader__.load({
       // Constant-reference `actions` bag so every `memo(...)` child skips re-renders!
       // Repeat clicks on the active Agent / Model / Matrix cell toggle cleanly back to 'all' (fixes B9 & B10)
       const pickDate = useEvent(d => drillToDay(d));
+      const pickWindow = useEvent((since, until) => dispatchQuery({ ...filters, range: 'custom', since, until }, true));
       const pickClient = useEvent(c => {
         const target = c !== 'all' && filters.client === c ? 'all' : c;
         change('client', target);
@@ -4096,7 +4499,7 @@ window.__ModuleLoader__.load({
       });
 
       const actions = useMemo(() => ({
-        pickDate, pickClient, pickModel, pickAgentModel, toggleDay, exitSingleDay: exitSingleDayAct, pickRange,
+        pickDate, pickWindow, pickClient, pickModel, pickAgentModel, toggleDay, exitSingleDay: exitSingleDayAct, pickRange,
         probeDirs, toggleScope, closeScope, saveScope, discoverAllEngines, retryClient,
         focusSection: focusSecAct, jumpKpi,
       }), []);
@@ -4393,7 +4796,11 @@ window.__ModuleLoader__.load({
         className: 'tu-top-dock',
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-        h('h1', { style: { fontSize: 18, fontWeight: 600, margin: 0, letterSpacing: '-0.015em' } }, t('用量洞察', 'Usage insights')),
+        h('h1', {
+          onClick: canGoHome ? goHome : undefined,
+          title: canGoHome ? t('点击回到今日初始视图 (Alt+Home)', 'Return to today\'s initial view (Alt+Home)') : undefined,
+          style: { fontSize: 18, fontWeight: 600, margin: 0, letterSpacing: '-0.015em', cursor: canGoHome ? 'pointer' : 'default' },
+        }, t('用量洞察', 'Usage insights')),
         navHistory.length > 0
           ? h('button', {
               type: 'button',
@@ -4402,6 +4809,15 @@ window.__ModuleLoader__.load({
               onClick: goBack,
               style: { padding: '2px 8px', borderRadius: 999 },
             }, t('← 后退', '← Back'))
+          : null,
+        canGoHome
+          ? h('button', {
+              type: 'button',
+              className: isModifiedView ? 'tu-btn tu-btn-active' : 'tu-btn',
+              title: t('一键回到今日全部默认视图 (Alt+Home)', 'Reset all filters to Today initial view (Alt+Home)'),
+              onClick: goHome,
+              style: { padding: '2px 8px', borderRadius: 999 },
+            }, t('⌂ 回到今日', '⌂ Today'))
           : null,
         statusBadge,
         ...filterChips.map(([ck, cText, onClear]) => h('button', {
@@ -4455,15 +4871,7 @@ window.__ModuleLoader__.load({
           title: t('切换外观主题：跟随宿主 / 冷调浅色 / 深曜深色', 'Switch theme: Auto host sync / Cool Light / Obsidian Dark'),
           onClick: cycleTheme,
           style: { padding: '5px 8px' },
-        }, themeLabel),
-        (filters.client !== 'all' || filters.model !== 'all' || filters.range !== 'today' || workspaceFilter)
-          ? h('button', {
-              type: 'button',
-              className: 'tu-btn',
-              disabled: busy,
-              onClick: () => { setWorkspaceFilter(''); setNavHistory([]); drilledDayRef.current = ''; prevRangeRef.current = { range: 'today', since: '', until: '' }; applyImmediate(initialFilters); },
-            }, t('重置', 'Reset'))
-          : null),
+        }, themeLabel)),
       sourceProbe?.catalogError ? h('div', { role: 'alert', style: { color: C.error, width: '100%', fontSize: 'var(--tu-fs-xs)' } }, t('无法读取完整 Agent 列表：', 'Could not load the complete agent catalog: ') + sourceProbe.catalogError) : null,
       validation ? h('div', { role: 'alert', style: { color: C.error, width: '100%', fontSize: 'var(--tu-fs-xs)' } }, validation) : null);
 
@@ -4506,6 +4914,9 @@ window.__ModuleLoader__.load({
               }
             : null,
           fallback,
+          isSingleDayWindow,
+          scanning: Boolean(activeProgress),
+          missingClients: meta?.completeness?.missingClients || activeProgress?.currentClients || EMPTY,
           activeAgentsCount: vm.rawAgents.length,
           activeModelsCount: vm.models.length,
           workspacesCount: workspaces.length,
@@ -4522,12 +4933,22 @@ window.__ModuleLoader__.load({
           actions,
         });
 
+        const calendarNode = h(UsageCalendarCard, {
+          calendarDays: Array.isArray(data.calendarDays) ? data.calendarDays : EMPTY,
+          heatmap,
+          daily,
+          selectedDay: isSingleDay ? filters.since : '',
+          windowRange: { sinceDate: meta.sinceDate, untilDate: meta.untilDate },
+          actions,
+        });
+
         if (isZeroWindow && heatmap.length > 0) {
           results = h(React.Fragment, null,
             kpiNode,
             h('div', { className: 'tu-summary' },
               h(SmartEmptyCard, { heatmap, actions }),
-              heatmapNode));
+              heatmapNode),
+            calendarNode);
         } else {
           const showBubble = vm.bubbleRows.length >= 2;
           const tbd = execProfile?.timingBreakdown;
@@ -4559,6 +4980,7 @@ window.__ModuleLoader__.load({
                   }),
                   heatmapNode)
               : null,
+            calendarNode,
             h('div', { id: 'tu-sec-tri', className: 'tu-tri' },
               h(TokenComposition, { m, execProfile }),
               h(SvgAgentDonut, {
@@ -4595,6 +5017,7 @@ window.__ModuleLoader__.load({
                         setWorkspaceFilter,
                         clientColorMap: vm.clientColorMap,
                         requestedTab: deepReqTab,
+                        hasSessionFallback: (m.totalTokens === 0 || m.totalTokens == null) && Boolean(fallback?.totalTokens > 0),
                         hover,
                         actions,
                       })

@@ -537,3 +537,160 @@ test('v1.0.0: enforces Precision Telemetry DLS tokens & dual Light/Dark palettes
   assert.equal(noHourlyNodes.some(n => n?.type === 'rect' && n.props?.className === 'tu-bar'), false, 'historical single day without hourly data also avoids 1-bar chart');
   assert.ok(noHourlyNodes.includes('Single-day usage profile'), 'renders Single-day usage profile ring view');
 });
+
+test('supports Day/Week/Month trend granularity aggregation and adaptive zoomed Cache % Y-axis', () => {
+  const allSel = { client: 'all', model: 'all', range: 'all', since: '', until: '' };
+  const multiDaily = [
+    { date: '2026-10-28', totalTokens: 100_000_000, input: 4_000_000, cacheRead: 95_000_000, cacheWrite: 0, output: 1_000_000, cost: 12.0, byClient: { antigravity: 100_000_000 } },
+    { date: '2026-10-29', totalTokens: 120_000_000, input: 3_600_000, cacheRead: 115_200_000, cacheWrite: 0, output: 1_200_000, cost: 14.0, byClient: { antigravity: 120_000_000 } },
+    { date: '2026-11-04', totalTokens: 140_000_000, input: 5_600_000, cacheRead: 133_000_000, cacheWrite: 0, output: 1_400_000, cost: 16.0, byClient: { codex: 140_000_000 } },
+    { date: '2026-11-05', totalTokens: 160_000_000, input: 4_800_000, cacheRead: 153_600_000, cacheWrite: 0, output: 1_600_000, cost: 18.0, byClient: { codex: 160_000_000 } },
+    { date: '2026-11-12', totalTokens: 180_000_000, input: 7_200_000, cacheRead: 171_000_000, cacheWrite: 0, output: 1_800_000, cost: 20.0, byClient: { antigravity: 180_000_000 } },
+  ];
+  const allData = {
+    metrics: { totalTokens: 700_000_000, input: 25_200_000, output: 7_000_000, reasoning: 0, cacheRead: 667_800_000, cacheWrite: 0, cost: 80.0, entries: [] },
+    daily: multiDaily,
+    hourly: [],
+    heatmap: [],
+    workspaces: [],
+    tasks: [],
+    meta: { trendsAvailable: true },
+  };
+  const { render } = setup([allSel, allSel, allData, { clients: ['antigravity', 'codex'], models: [] }]);
+
+  // 1. Default Daily view shows Day / Week / Month granularity toggle
+  const dayTree = nodes(render());
+  const weekBtn = dayTree.find(n => n?.type === 'button' && n.children.includes('Week'));
+  const monthBtn = dayTree.find(n => n?.type === 'button' && n.children.includes('Month'));
+  assert.ok(weekBtn && monthBtn, 'renders Week and Month granularity buttons in multi-day view');
+
+  // 2. Switch to Week -> aggregates into weekly buckets
+  weekBtn.props.onClick();
+  const weekText = nodes(render()).filter(x => typeof x === 'string').join(' ');
+  assert.ok(weekText.includes('Weekly usage & spend trend'), 'switches title to Weekly usage & spend trend');
+
+  // 3. Switch to Month -> aggregates into 2026-10 and 2026-11 buckets
+  const monthBtn2 = nodes(render()).find(n => n?.type === 'button' && n.children.includes('Month'));
+  monthBtn2.props.onClick();
+  const monthText = nodes(render()).filter(x => typeof x === 'string').join(' ');
+  assert.ok(monthText.includes('Monthly usage & spend trend'), 'switches title to Monthly usage & spend trend');
+  assert.ok(monthText.includes('2026-10') && monthText.includes('2026-11'), 'renders YYYY-MM month labels on X-axis');
+
+  // 4. Switch to Cache % -> adaptive zoomed Y-axis (not 0%..100%)
+  const cacheBtn = nodes(render()).find(n => n?.type === 'button' && n.children.includes('Cache %'));
+  assert.ok(cacheBtn);
+  cacheBtn.props.onClick();
+  const cacheTree = nodes(render());
+  const yLabels = cacheTree
+    .filter(n => n?.type === 'text' && String(n.props?.className || '').includes('tu-axis-text') && String(n.children[0] || '').endsWith('%'))
+    .map(n => n.children[0]);
+  assert.equal(yLabels.length, 5, 'renders 5 percentage Y-axis tick labels');
+  assert.equal(yLabels.includes('0%'), false, `expected zoomed Y-axis above 0%, got: ${yLabels.join(', ')}`);
+  assert.equal(yLabels.includes('100%'), false, `expected zoomed Y-axis below 100%, got: ${yLabels.join(', ')}`);
+});
+
+test('prefers today hourly log sum over multi-day session-cumulative fallback and suppresses fake -100% delta while syncing', () => {
+  const todaySel = { client: 'all', model: 'all', range: 'today', since: '', until: '' };
+  const data = {
+    metrics: { totalTokens: 0, input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0, entries: [] },
+    hourly: [
+      { hour: '02:00', totalTokens: 107_400_000, cost: 8.5 },
+      { hour: '12:00', totalTokens: 152_600_000, cost: 12.0 },
+    ],
+    periodDelta: { tokenDeltaPct: -1, costDeltaPct: -1 },
+    fallback: { basis: 'session-cumulative', totalTokens: 3_060_000_000, sessionCount: 27, clients: ['antigravity', 'codex'], entries: [] },
+    workspaces: [{ workspaceKey: 'D:/MODXS/CODING/Talkanything', label: 'Talkanything', totalTokens: 2_660_000_000, cost: 821.5, taskCount: 27, clients: ['antigravity', 'codex'] }],
+    tasks: [],
+    meta: { progress: { active: true, completed: 0, total: 5, currentClients: ['dsh', 'antigravity', 'claude'] } },
+  };
+  const all = nodes(setup([todaySel, todaySel, data, { clients: ['antigravity', 'codex'], models: [] }]).render());
+  const text = all.filter(x => typeof x === 'string').join(' ');
+  assert.ok(text.includes('≈ 260.00M'), 'hero token card uses today hourly log sum instead of 3.06B session cumulative');
+  assert.ok(text.includes('≈ $20.5'), 'hero cost card uses today hourly log cost instead of $0.00');
+  assert.equal(text.includes('▼ 100.0%'), false, 'suppresses fake -100.0% delta while scan is incomplete');
+  assert.ok(text.includes('Δ pending'), 'shows Δ pending badge while scan is incomplete');
+  assert.ok(text.includes('Session cumulative (not single-day)'), 'labels workspace leaderboard as session cumulative');
+});
+
+test('shows one-click Today home button next to Back and cleanly resets filters, workspaceFilter, and history', () => {
+  const modifiedSel = { client: 'codex', model: 'gpt-6.2-astra', range: 'month', since: '', until: '' };
+  const prevSel = { client: 'all', model: 'all', range: 'week', since: '', until: '' };
+  const data = {
+    metrics: { totalTokens: 1000, input: 800, output: 200, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.1, entries: [{ client: 'codex', model: 'gpt-6.2-astra', input: 800, output: 200 }] },
+    workspaces: [{ workspaceKey: 'D:/MODXS/CODING/Talkanything', label: 'Talkanything', totalTokens: 1000, cost: 0.1, taskCount: 1, clients: ['codex'] }],
+    tasks: [{ client: 'codex', id: 't-1', title: 'Task', workspaceKey: 'D:/MODXS/CODING/Talkanything', totalTokens: 1000 }],
+    meta: { derivedFromBase: true },
+  };
+  // Pre-seed states including navHistory (hook index depends on state order, so transition via click instead)
+  const { render, states } = setup([{ client: 'all', model: 'all', range: 'today', since: '', until: '' }, { client: 'all', model: 'all', range: 'today', since: '', until: '' }, data, { clients: ['codex'], models: ['gpt-6.2-astra'] }]);
+
+  // Initial Today view should NOT show Today/Reset pill
+  const initNodes = nodes(render());
+  assert.equal(initNodes.some(n => n?.type === 'button' && n.children.includes('⌂ Today')), false, 'hides Today button on clean initial view');
+
+  // Switch range to This month (populates navHistory and changes range away from today)
+  const monthBtn = initNodes.find(n => n?.type === 'button' && n.children.includes('This month'));
+  assert.ok(monthBtn);
+  monthBtn.props.onClick();
+
+  const afterMonth = nodes(render());
+  const backBtn = afterMonth.find(n => n?.type === 'button' && n.children.includes('← Back'));
+  const todayBtn = afterMonth.find(n => n?.type === 'button' && n.children.includes('⌂ Today'));
+  assert.ok(backBtn && todayBtn, 'renders both ← Back and ⌂ Today together after navigation');
+  assert.equal(states[0].range, 'month');
+
+  // Double-click workspace card to set workspaceFilter too
+  const wsBtn = afterMonth.find(n => n?.props?.className === 'tu-ws-row');
+  wsBtn.props.onDoubleClick();
+  assert.ok(nodes(render()).filter(x => typeof x === 'string').join(' ').includes('Tasks project: Talkanything'));
+
+  // Click ⌂ Today -> resets filters to today/all/all, clears workspaceFilter, and clears navHistory (neither Back nor Today remains)
+  const todayBtn2 = nodes(render()).find(n => n?.type === 'button' && n.children.includes('⌂ Today'));
+  todayBtn2.props.onClick();
+  assert.deepEqual(states[0], { client: 'all', model: 'all', range: 'today', since: '', until: '' });
+
+  const afterHome = nodes(render());
+  assert.equal(afterHome.some(n => n?.type === 'button' && n.children.includes('← Back')), false, 'clears Back history on Today reset');
+  assert.equal(afterHome.some(n => n?.type === 'button' && n.children.includes('⌂ Today')), false, 'hides Today button after returning home');
+  assert.equal(afterHome.filter(x => typeof x === 'string').join(' ').includes('Tasks project: Talkanything'), false, 'clears workspace filter on Today reset');
+});
+
+test('renders UsageCalendarCard with monthly cells, month navigation, direct date input, and 1-click day jump', () => {
+  const selection = { client: 'all', model: 'all', range: 'today', since: '', until: '' };
+  const data = {
+    metrics: { totalTokens: 50_000_000, input: 4_000_000, output: 1_000_000, reasoning: 0, cacheRead: 45_000_000, cacheWrite: 0, cost: 6.5, entries: [] },
+    calendarDays: [
+      { date: '2026-10-15', totalTokens: 20_000_000, tokens: 20_000_000, cost: 3.2, messages: 12, intensity: 2 },
+      { date: '2026-11-12', totalTokens: 80_000_000, tokens: 80_000_000, cost: 11.4, messages: 34, intensity: 3 },
+      { date: '2026-11-18', totalTokens: 120_000_000, tokens: 120_000_000, cost: 18.0, messages: 48, intensity: 4 },
+    ],
+    heatmap: [{ date: '2026-11-18', tokens: 120_000_000, cost: 18.0, messages: 48, intensity: 4 }],
+    daily: [{ date: '2026-11-18', totalTokens: 120_000_000, cost: 18.0 }],
+    meta: { trendsAvailable: true, sinceDate: '2026-11-18', untilDate: '2026-11-18' },
+  };
+  const { render, states } = setup([selection, selection, data, { clients: [], models: [] }]);
+  const first = nodes(render());
+  const text = first.filter(x => typeof x === 'string').join(' ');
+  assert.ok(text.includes('Usage calendar'), 'renders Usage calendar card');
+  assert.ok(text.includes('2026-11'), 'defaults calendar view to active month 2026-11');
+  assert.ok(text.includes('80.00M') && text.includes('$11.4'), 'displays per-day token & cost on calendar cell');
+
+  // 1-click on 2026-11-12 jumps directly to custom single day
+  const calCell12 = first.find(n => n?.type === 'button' && String(n.props?.className || '').includes('tu-cal-cell') && String(n.props?.['aria-label'] || '').startsWith('2026-11-12'));
+  assert.ok(calCell12);
+  calCell12.props.onClick();
+  assert.deepEqual(states[0], { client: 'all', model: 'all', range: 'custom', since: '2026-11-12', until: '2026-11-12' });
+
+  // Clicking Previous month button switches calendar to 2026-10 and shows 2026-10-15 usage
+  const prevMoBtn = nodes(render()).find(n => n?.type === 'button' && n.props?.['aria-label'] === 'Previous month');
+  assert.ok(prevMoBtn);
+  prevMoBtn.props.onClick();
+  const octNodes = nodes(render());
+  const octText = octNodes.filter(x => typeof x === 'string').join(' ');
+  assert.ok(octText.includes('2026-10'), 'switches view to previous month 2026-10');
+  assert.ok(octText.includes('20.00M') && octText.includes('$3.2'), 'shows historical October day tokens & cost beyond 56-day heatmap');
+});
+
+
+
+

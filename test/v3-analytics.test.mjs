@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildArgs, extractPerformance } from '../lib/tokscale.mjs';
 import {
-  Store, sliceGraphReport, buildHeatmap, computePeriodDelta, deriveHourlyWindow, mergeHourlySupplement, attachThroughput, todayDateLocal, shiftDateLocal, resolveDateWindow,
+  Store, sliceGraphReport, buildHeatmap, buildCalendarDays, computePeriodDelta, deriveHourlyWindow, mergeHourlySupplement, attachThroughput, todayDateLocal, shiftDateLocal, resolveDateWindow,
 } from '../lib/store.mjs';
 import { collectTaskUsage } from '../lib/tasks.mjs';
 
@@ -575,3 +575,76 @@ test('v1.0.0: extracts Antigravity model & task throughput and intraday hourly b
   assert.equal(hourly24.length, 24);
   assert.equal(hourly24.find(h => h.hour === '10:00').totalTokens, 86350);
 });
+
+test('today-first optimization narrows warm graph scans on range=today to since=today when yesterday is cached', async (t) => {
+  fs.mkdirSync(workRoot, { recursive: true });
+  const tmpHome = fs.mkdtempSync(path.join(workRoot, 'todayfirst-'));
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = path.join(tmpHome, 'dsh');
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  });
+
+  const today = todayDateLocal();
+  const yesterday = shiftDateLocal(today, -1);
+  const seenGraphCalls = [];
+
+  const runner = async (opts) => {
+    if (opts.sub === 'graph') {
+      seenGraphCalls.push({ client: opts.client, since: opts.since, until: opts.until, range: opts.range });
+      return {
+        data: {
+          meta: { range: 'custom' },
+          summary: { clients: [opts.client] },
+          contributions: [{
+            date: today,
+            totals: { tokens: 100, cost: 0.1, messages: 1 },
+            tokenBreakdown: { input: 60, output: 40, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
+            clients: [{ client: opts.client === 'antigravity-extension' ? 'antigravity-extension' : 'dsh', modelId: 'm1', tokens: { input: 60, output: 40, cacheRead: 0, cacheWrite: 0, reasoning: 0 }, cost: 0.1, messages: 1 }],
+          }],
+        },
+        args: [],
+      };
+    }
+    if (opts.sub === 'hourly') return { data: { entries: [] }, args: [] };
+    if (opts.sub === 'time-metrics') return { data: { metrics: { session_count: 1 } }, args: [] };
+    return { data: { entries: [] }, args: [] };
+  };
+
+  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: runner });
+  t.after(() => store.dispose());
+  store.setScope({ mode: 'custom', enabledClients: ['dsh', 'antigravity'] });
+  store._base.graphCoversAll = true;
+  store._base.graph60d = {
+    meta: {},
+    contributions: [
+      { date: yesterday, totals: { tokens: 50, cost: 0.05, messages: 1 }, tokenBreakdown: { input: 30, output: 20 }, clients: [] },
+    ],
+  };
+
+  await store.startProgressiveRefresh({ range: 'today', client: 'all' });
+  const agyCall = seenGraphCalls.find(c => c.client === 'antigravity-extension');
+  assert.ok(agyCall, 'antigravity-extension graph call ran');
+  assert.equal(agyCall.since, today);
+  assert.equal(agyCall.until, today);
+});
+
+test('buildCalendarDays retains full-history daily totals beyond the 56-day heatmap window', () => {
+  const oldDate = '2026-08-05';
+  const today = todayDateLocal();
+  const cal = buildCalendarDays({
+    contributions: [
+      { date: oldDate, totals: { tokens: 12_000_000, cost: 2.5, messages: 8 }, tokenBreakdown: { input: 2_000_000, output: 500_000, cacheRead: 9_500_000 }, clients: [] },
+      { date: today, totals: { tokens: 24_000_000, cost: 5.0, messages: 16 }, tokenBreakdown: { input: 4_000_000, output: 1_000_000, cacheRead: 19_000_000 }, clients: [] },
+    ],
+  });
+  assert.equal(cal.length, 2);
+  assert.equal(cal[0].date, oldDate);
+  assert.equal(cal[0].tokens, 12_000_000);
+  assert.equal(cal[0].intensity, 3);
+  assert.equal(cal[1].date, today);
+  assert.equal(cal[1].intensity, 4);
+});
+

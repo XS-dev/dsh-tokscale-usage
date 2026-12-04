@@ -12,7 +12,7 @@
 - **命令行安装（`dsh web` 或指定 profile）**：
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.0.1/dsh-tokscale-usage-1.0.1.tgz
+dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.1.0/dsh-tokscale-usage-1.1.0.tgz
 ```
 
 ## 功能概览
@@ -21,8 +21,8 @@ dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/
   - **双主题独立冷调矿物色板 & 独立固定顶栏**：分别校准冷调雪花石浅色（Light）与深曜石板深色（Dark）双套低饱和度冷调色板，自动实时跟随 DSH 宿主主题并提供 `◐ 自动 / ☀ 浅色 / ☾ 深色` 一键切换；顶栏与下方滚动舞台物理分离，滚动时绝无顶部内容透出。
   - **可持久化常用 Harness 范围（`⚙ 常用范围`）**：自定义勾选日常使用的客户端（保存于 `~/.dsh/tokscale-usage/scope.json`），过滤未安装的数十个无关客户端，加速日常刷新。
   - **Antigravity 与 Codex 真实生成吞吐校准 & 单会话归因**：统一合并 `antigravity-extension` 与 `antigravity-cli`，剥离缓存 Prompt 对吞吐的虚高干扰，并从本地 `transcript.jsonl` 步骤时序只读解算 Antigravity 各模型与各会话真实输出吞吐（`tok/s`）及分时曲线，结合 `conversation_summaries.db` 呈现真实任务标题、项目工作区、步数与费用。
-  - **全局统一两段式交互契约**：全画布图表统一遵循「悬停实时预览 · **单击锁定悬停检视** · **双击触发全局筛选跳转**」，彻底告别误触跳页，并配备 20 步筛选历史后退栈（`← 后退` / `Alt+←`）。
-  - **纯 SVG 全景环形图系与分时平滑曲线**：单日视角采用 24 小时平滑三次样条面积曲线（告别孤立单柱图），多日视角配备同步下方伴随费用轨；`Agent 对比`、`模型比较`、`项目工作区排行` 与 `任务用量详情` 全系搭载多级同心环形图（每张项目卡与任务卡均内嵌 `54×54` 双同心环直观呈现构成比与相对规模）。
+  - **全局两段式交互、后退栈 & 一键回到今日**：全画布图表统一遵循「悬停实时预览 · **单击锁定悬停检视** · **双击触发全局筛选跳转**」，彻底告别误触跳页；配备 20 步筛选历史后退栈（`← 后退` / `Alt+←`）与 `⌂ 回到今日`（`Alt+Home` 及标题点击）一键直达当日初始视图。
+  - **纯 SVG 全景环形图、日/周/月趋势 & 月度用量日历**：单日视角采用 24 小时平滑三次样条面积曲线（告别孤立单柱图），多日视角支持 `日 / 周 / 月` 趋势粒度、自适应缩放缓存率纵轴与同步下方伴随费用轨；新增全历史交互式月度「用量日历」卡片（支持单击跳转任意日期、前一天/后一天步进与日期选择器），搭配 8 周活动热力图、`Agent 对比`、`模型比较`、`项目工作区排行` 与 `任务用量详情` 多级同心环形图。
 - **斜杠命令**：`/tokscale` 输出本月本机用量文本摘要。
 - **Agent 工具**：`tokscale_usage` 支持按 `range`（`today`、`yesterday`、`days3`、`week`、`month`、`all`、`custom`）、`client`、`model`、`since`、`until`、`refresh` 查询本机用量。
 
