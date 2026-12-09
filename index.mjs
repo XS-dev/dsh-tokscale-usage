@@ -89,10 +89,9 @@ export function sameOrigin(req, trustedHosts = []) {
 
 function guardRequest(ctx, webServer, req, res) {
   const connection = safeGetService(ctx, 'connection');
-  const gate = connection?.requestRejection;
-  if (typeof gate === 'function') {
+  if (connection && typeof connection.requestRejection === 'function') {
     let status;
-    try { status = gate.call(connection, req); } catch { status = 403; }
+    try { status = connection.requestRejection(req); } catch { status = 403; }
     if (typeof status === 'number') {
       sendJson(res, status, {
         error: status === 401 ? 'DSH authentication required' : 'untrusted origin',
