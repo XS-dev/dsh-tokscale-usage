@@ -648,3 +648,50 @@ test('buildCalendarDays retains full-history daily totals beyond the 56-day heat
   assert.equal(cal[1].intensity, 4);
 });
 
+test('progressiveRefresh while viewing a cached historical single day still syncs through today without 14-day rescan', async (t) => {
+  const today = todayDateLocal();
+  const yesterday = shiftDateLocal(today, -1);
+  const seenGraphCalls = [];
+
+  const runner = async (opts) => {
+    if (opts.sub === 'graph') {
+      seenGraphCalls.push({ client: opts.client, since: opts.since, until: opts.until, range: opts.range });
+      return {
+        data: {
+          meta: { range: 'custom' },
+          summary: { clients: [opts.client] },
+          contributions: [{
+            date: today,
+            totals: { tokens: 120, cost: 0.12, messages: 2 },
+            tokenBreakdown: { input: 80, output: 40, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
+            clients: [{ client: opts.client === 'antigravity-extension' ? 'antigravity-extension' : 'dsh', modelId: 'm1', tokens: { input: 80, output: 40, cacheRead: 0, cacheWrite: 0, reasoning: 0 }, cost: 0.12, messages: 2 }],
+          }],
+        },
+        args: [],
+      };
+    }
+    if (opts.sub === 'hourly') return { data: { entries: [] }, args: [] };
+    if (opts.sub === 'time-metrics') return { data: { metrics: { session_count: 1 } }, args: [] };
+    return { data: { entries: [] }, args: [] };
+  };
+
+  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: runner });
+  t.after(() => store.dispose());
+  store.setScope({ mode: 'custom', enabledClients: ['dsh', 'antigravity'] });
+  store._base.graphCoversAll = true;
+  store._base.graph60d = {
+    meta: {},
+    contributions: [
+      { date: yesterday, totals: { tokens: 50, cost: 0.05, messages: 1 }, tokenBreakdown: { input: 30, output: 20 }, clients: [] },
+    ],
+  };
+
+  await store.startProgressiveRefresh({ range: 'custom', since: yesterday, until: yesterday, client: 'all' });
+  const agyCall = seenGraphCalls.find(c => c.client === 'antigravity-extension');
+  assert.ok(agyCall, 'antigravity-extension graph call ran');
+  assert.equal(agyCall.since, today);
+  assert.equal(agyCall.until, today);
+  assert.equal(store._base.clientScan?.antigravity?.through, today);
+  assert.equal(store._base.clientScan?.dsh?.through, today);
+});
+

@@ -688,8 +688,72 @@ test('renders UsageCalendarCard with monthly cells, month navigation, direct dat
   const octNodes = nodes(render());
   const octText = octNodes.filter(x => typeof x === 'string').join(' ');
   assert.ok(octText.includes('2026-10'), 'switches view to previous month 2026-10');
-  assert.ok(octText.includes('20.00M') && octText.includes('$3.2'), 'shows historical October day tokens & cost beyond 56-day heatmap');
+  assert.ok(octText.includes('20.00M') && octText.includes('$11.4') === false && octText.includes('$3.2'), 'shows historical October day tokens & cost beyond 56-day heatmap');
 });
+
+test('trend chart maps pointer coordinates accurately without double-subtracting padL and avoids overlapping x-axis ticks', () => {
+  // Build 17 weekly buckets across 119 days (reproduces 17-bar weekly view where last two ticks previously overlapped)
+  const daily = [];
+  const start = Date.UTC(2026, 7, 17); // 2026-08-17 (Monday)
+  for (let i = 0; i < 119; i++) {
+    const dt = new Date(start + i * 86400_000).toISOString().slice(0, 10);
+    daily.push({ date: dt, totalTokens: 1_000_000 + i * 1000, cost: 1.5, messages: 10, byClient: { codex: 1_000_000 } });
+  }
+  const selection = { client: 'all', model: 'all', range: 'all', since: '', until: '' };
+  const data = {
+    metrics: { totalTokens: 150_000_000, input: 100_000_000, output: 10_000_000, reasoning: 0, cacheRead: 40_000_000, cacheWrite: 0, cost: 180, entries: [{ client: 'codex', model: 'm1', input: 100_000_000, output: 10_000_000 }] },
+    daily,
+    meta: { trendsAvailable: true, derivedFromBase: true },
+  };
+  const { render } = setup([selection, selection, data, { clients: ['codex'], models: ['m1'] }]);
+
+  // Switch granularity from Day -> Week
+  const initNodes = nodes(render());
+  const weekBtn = initNodes.find(n => n?.type === 'button' && n.children.includes('Week'));
+  assert.ok(weekBtn, 'renders Week granularity toggle');
+  weekBtn.props.onClick();
+
+  const weekNodes = nodes(render());
+  const hitRect = weekNodes.find(n => n?.type === 'rect' && typeof n.props?.onPointerMove === 'function');
+  assert.ok(hitRect, 'renders pointer surface rect');
+
+  // Simulate plot rect starting at screen left=152 (e.g. svg left=100 + padL=52) with rendered plot width=592 (W=660 - 52 - 16)
+  const rectLeft = 152;
+  const rectWidth = 592;
+  const totalSlots = 17;
+  const slotW = rectWidth / totalSlots;
+
+  // Hovering on the leftmost slot (index 0, center = rectLeft + 0.5 * slotW) MUST select index 0 (not null from subtracting padL twice!)
+  hitRect.props.onClick({
+    clientX: rectLeft + 0.5 * slotW,
+    currentTarget: { getBoundingClientRect: () => ({ left: rectLeft, width: rectWidth }) },
+  });
+  const afterFirst = nodes(render());
+  const tipFirst = afterFirst.find(n => n?.props?.className === 'tu-tip');
+  assert.ok(nodes(tipFirst).filter(x => typeof x === 'string').join(' ').includes('2026-08-17'), 'clicking slot 0 center pins slot 0 (2026-08-17)');
+
+  // Hovering on slot 11 center MUST select slot 11 (2026-11-02 ~ 2026-11-08) AND crosshair x matches slot 11 center
+  hitRect.props.onClick({
+    clientX: rectLeft + (11 + 0.5) * slotW,
+    currentTarget: { getBoundingClientRect: () => ({ left: rectLeft, width: rectWidth }) },
+  });
+  const afterSlot11 = nodes(render());
+  const tip11 = afterSlot11.find(n => n?.props?.className === 'tu-tip');
+  const crosshair11 = afterSlot11.find(n => n?.props?.className === 'tu-crosshair');
+  assert.ok(nodes(tip11).filter(x => typeof x === 'string').join(' ').includes('2026-11-02'), 'clicking slot 11 center pins slot 11 (2026-11-02)');
+  const expectedX = Math.round(52 + (11 + 0.5) * slotW);
+  assert.equal(crosshair11.props.style.transform, `translate3d(${expectedX}px, 0, 0)`, 'crosshair aligns to exact center of slot 11');
+
+  // Verify X-axis tick labels do not crowd/overlap near the right edge
+  const svg = weekNodes.find(n => n?.type === 'svg' && String(n.props?.['aria-label'] || '').includes('trend'));
+  const xTickTexts = nodes(svg).filter(n => n?.type === 'text' && n.props?.y === Number(svg.props.height) - 5);
+  assert.ok(xTickTexts.length >= 2, 'renders x-axis tick labels');
+  for (let i = 1; i < xTickTexts.length; i++) {
+    const gap = Number(xTickTexts[i].props.x) - Number(xTickTexts[i - 1].props.x);
+    assert.ok(gap >= 52, `x-axis ticks ${i - 1} and ${i} must be separated by >= 52px (got ${gap.toFixed(1)}px)`);
+  }
+});
+
 
 
 

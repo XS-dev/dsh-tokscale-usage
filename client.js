@@ -866,18 +866,22 @@ window.__ModuleLoader__.load({
     }
 
     function useElementWidth(fallback = 660) {
-      const ref = useRef(null);
+      const [el, setEl] = useState(null);
       const [width, setWidth] = useState(fallback);
       useEffect(() => {
-        const el = ref.current;
-        if (!el || typeof ResizeObserver !== 'function') return undefined;
+        if (!el) return undefined;
+        const measure = raw => {
+          const nw = Math.round(Number(raw) || 0);
+          if (nw > 120) setWidth(prev => (Math.abs(nw - prev) >= 1 ? nw : prev));
+        };
+        if (typeof el.getBoundingClientRect === 'function') {
+          measure(el.getBoundingClientRect().width);
+        }
+        if (typeof ResizeObserver !== 'function') return undefined;
         let raf = 0;
         const ro = new ResizeObserver(([entry]) => {
           if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
-          const update = () => {
-            const nw = Math.round(entry.contentRect.width);
-            if (nw > 120) setWidth(prev => (Math.abs(nw - prev) >= 2 ? nw : prev));
-          };
+          const update = () => measure(entry.contentRect.width);
           if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(update);
           else update();
         });
@@ -886,8 +890,8 @@ window.__ModuleLoader__.load({
           ro.disconnect();
           if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
         };
-      }, []);
-      return [ref, width];
+      }, [el]);
+      return [setEl, width];
     }
 
     // Live DSH host theme detector: synchronizes `data-tu-theme="light|dark"` from host DOM classes, data-theme, or surface luminance
@@ -1446,6 +1450,7 @@ window.__ModuleLoader__.load({
       const [hiddenAgents, setHiddenAgents] = useState(() => []);
       const [boxRef, W] = useElementWidth(660);
       const rafRef = useRef(0);
+      const latestHoverIdxRef = useRef(null);
 
       useEffect(() => {
         if (requestedMode && requestedMode.mode) setMode(requestedMode.mode);
@@ -1643,27 +1648,42 @@ window.__ModuleLoader__.load({
           : null;
 
         const xTickIndices = (() => {
-          if (nPts <= 7) return chartItems.map((_, i) => i);
+          if (nPts <= 1) return nPts === 1 ? [0] : [];
           if (showHourly && nPts === 24) return [0, 4, 8, 12, 16, 20, 23];
-          const step = Math.max(1, Math.floor((nPts - 1) / 5));
+          const minGapPx = effGranularity === 'month' ? 64 : 52;
+          if (nPts <= 7 && slotW >= minGapPx) return chartItems.map((_, i) => i);
+          const maxTicks = Math.max(2, Math.min(7, Math.floor(plotW / minGapPx) + 1));
+          const step = Math.max(1, Math.ceil((nPts - 1) / (maxTicks - 1)));
           const list = [];
           for (let i = 0; i < nPts; i += step) list.push(i);
-          if (list[list.length - 1] !== nPts - 1) list.push(nPts - 1);
+          const last = nPts - 1;
+          if (list[list.length - 1] !== last) {
+            if (list.length > 1 && (xAt(last) - xAt(list[list.length - 1])) < minGapPx) {
+              list[list.length - 1] = last;
+            } else {
+              list.push(last);
+            }
+          }
           return list;
         })();
 
+        // NOTE: e.currentTarget is the plot-area <rect x={padL} width={plotW}>, so rect.left is ALREADY at padL!
         const slotIndexFromEvent = e => {
           const rect = e.currentTarget.getBoundingClientRect();
-          const rawIdx = Math.floor((e.clientX - rect.left - padL) / slotW);
+          if (!rect || !rect.width || totalSlots <= 0) return null;
+          const relX = e.clientX - rect.left;
+          if (relX < 0 || relX > rect.width) return null;
+          const rawIdx = Math.min(totalSlots - 1, Math.floor((relX / rect.width) * totalSlots));
           return rawIdx >= 0 && rawIdx < nPts ? rawIdx : null;
         };
 
         const handlePointerMove = e => {
           if (hover.get().pinnedIdx != null) return;
-          const rawIdx = slotIndexFromEvent(e);
+          latestHoverIdxRef.current = slotIndexFromEvent(e);
           if (rafRef.current) return;
           const commit = () => {
             rafRef.current = 0;
+            const rawIdx = latestHoverIdxRef.current;
             hover.set({ idx: rawIdx, date: rawIdx != null ? (chartItems[rawIdx]?.date || null) : null });
           };
           if (typeof requestAnimationFrame === 'function') rafRef.current = requestAnimationFrame(commit);
@@ -1719,7 +1739,10 @@ window.__ModuleLoader__.load({
 
         body = h('div', {
           ref: boxRef,
-          style: { position: 'relative', marginTop: 6, '--pt': `${padT}px`, '--pb': `${padB}px` },
+          style: { marginTop: 6 },
+        },
+        h('div', {
+          style: { position: 'relative', height: H, '--pt': `${padT}px`, '--pb': `${padB}px` },
           onMouseLeave: () => {
             if (hover.get().pinnedIdx == null) hover.set({ idx: null, date: null });
           },
@@ -1916,7 +1939,7 @@ window.__ModuleLoader__.load({
             textAnchor: idx === 0 ? 'start' : (idx === nPts - 1 && !hasProjection ? 'end' : 'middle'),
             className: 'tu-axis-text tu-num',
           }, raw);
-        })),
+        }))),
 
         // Interactive Legend Bar
         !showHourly && effMode === 'stacked'
