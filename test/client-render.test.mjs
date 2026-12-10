@@ -754,6 +754,33 @@ test('trend chart maps pointer coordinates accurately without double-subtracting
   }
 });
 
+test('U1+P1: deduplicates dark palette tokens, isolates below-the-fold sections, groups calendar controls, and separates active filter ribbon', () => {
+  // Single-source DARK_PALETTE_VARS (no duplicated --tu-s0: #0b1018 dark palette copies)
+  const darkCanvasMatches = code.match(/--tu-s0:\s*#0b1018/g) || [];
+  assert.equal(darkCanvasMatches.length, 1, 'dark palette defined once in DARK_PALETTE_VARS');
+
+  // Below-the-fold containment + fallback + visibility-aware polling
+  assert.ok(code.includes('.tu-tri') && code.includes('contain-intrinsic-size: auto none auto 320px'), 'applies content-visibility containment to below-fold .tu-tri');
+  assert.ok(code.includes('.tu-cal-sec') && code.includes('@supports not (content-visibility: auto)'), 'applies containment fallback for .tu-cal-sec');
+  assert.ok(code.includes("document.visibilityState === 'hidden'"), 'pauses 1.2s polling while tab is hidden');
+
+  // Active filter ribbon renders ONLY when filters are active, keeping default top dock single-row
+  const defaultSel = { client: 'all', model: 'all', range: 'today', since: '', until: '' };
+  const data = {
+    metrics: { totalTokens: 50_000, input: 40_000, output: 10_000, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.2, entries: [] },
+    calendarDays: [{ date: '2026-12-09', tokens: 50_000, cost: 0.2, messages: 1, intensity: 2 }],
+    meta: { trendsAvailable: true, sinceDate: '2026-12-09', untilDate: '2026-12-09' },
+  };
+  const cleanNodes = nodes(setup([defaultSel, defaultSel, data, { clients: ['codex'], models: [] }]).render());
+  assert.equal(cleanNodes.some(n => n?.props?.className === 'tu-filter-ribbon'), false, 'hides filter ribbon on clean default view');
+  assert.ok(cleanNodes.some(n => n?.props?.className === 'tu-cal-cluster'), 'groups calendar header actions into compact clusters');
+
+  const filteredSel = { client: 'codex', model: 'all', range: 'today', since: '', until: '' };
+  const filteredNodes = nodes(setup([filteredSel, filteredSel, data, { clients: ['codex'], models: [] }]).render());
+  assert.ok(filteredNodes.some(n => n?.props?.className === 'tu-filter-ribbon'), 'shows dedicated filter ribbon when a filter chip is active');
+});
+
+
 
 
 

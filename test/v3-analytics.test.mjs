@@ -695,3 +695,34 @@ test('progressiveRefresh while viewing a cached historical single day still sync
   assert.equal(store._base.clientScan?.dsh?.through, today);
 });
 
+test('B1: _syncBaseFromDiskIfNewerAsync throttles redundant disk reads and merges external updates asynchronously', async t => {
+  const dir = makeHome();
+  const basePath = path.join(dir, 'tokscale-usage', 'base-v3.json');
+  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet);
+  t.after(() => store.dispose());
+
+  store._base.graph60dAt = 1000;
+  store._persistBase();
+  const initialRev = store._progress.revision;
+
+  // First async sync sees unchanged mtime -> no revision bump
+  await store._syncBaseFromDiskIfNewerAsync({ minIntervalMs: 0 });
+  assert.equal(store._progress.revision, initialRev);
+
+  // External process writes a newer base-v3.json
+  const extBase = { ...store._base, graph60dAt: 5000, observedClients: ['dsh', 'codex'] };
+  await fs.promises.writeFile(basePath, JSON.stringify(extBase));
+  const futureTime = new Date(Date.now() + 5000);
+  await fs.promises.utimes(basePath, futureTime, futureTime);
+
+  // Within 2000ms throttle window, skips disk stat/read
+  await store._syncBaseFromDiskIfNewerAsync({ minIntervalMs: 2000 });
+  assert.equal(store._base.graph60dAt, 1000, 'throttled within minIntervalMs');
+
+  // Once throttle window passes (minIntervalMs=0), merges newer external base asynchronously
+  await store._syncBaseFromDiskIfNewerAsync({ minIntervalMs: 0 });
+  assert.equal(store._base.graph60dAt, 5000, 'merges newer external disk base asynchronously');
+  assert.equal(store._progress.revision, initialRev + 1, 'increments revision on external merge');
+});
+
+

@@ -100,6 +100,54 @@ window.__ModuleLoader__.load({
       return COOL_PALETTE[Math.abs(hash) % COOL_PALETTE.length];
     }
 
+    const DARK_PALETTE_VARS = [
+      'color-scheme: dark;',
+      '--tu-ink: #e6edf7;',
+      '--tu-ink-2: #94a3b8;',
+      '--tu-ink-3: #6b7c93;',
+      '--tu-s0: #0b1018;',
+      '--tu-s1: #111824;',
+      '--tu-s2: #172131;',
+      '--tu-s3: rgba(17, 24, 36, 0.90);',
+      '--tu-line: rgba(148, 163, 184, 0.125);',
+      '--tu-line-strong: rgba(148, 163, 184, 0.23);',
+      '--tu-grid: rgba(148, 163, 184, 0.075);',
+      '--tu-track: #1d293d;',
+      '--tu-tone-1: #cbd5e1;',
+      '--tu-tone-2: #94a3b8;',
+      '--tu-tone-3: #64748b;',
+      '--tu-tone-4: #475569;',
+      '--tu-tone-5: #334155;',
+      '--tu-cool-1: #6ca2de;',
+      '--tu-cool-2: #5db5bb;',
+      '--tu-cool-3: #8d99d1;',
+      '--tu-cool-4: #66b59d;',
+      '--tu-cool-5: #879fb9;',
+      '--tu-cool-6: #a196cc;',
+      '--tu-c1: #5c9ce6;',
+      '--tu-c2: #dc8a6b;',
+      '--tu-c3: #4db897;',
+      '--tu-c4: #8c85eb;',
+      '--tu-c5: #d482a8;',
+      '--tu-c6: #5cb885;',
+      '--tu-c7: #d6aa56;',
+      '--tu-accent: #5b97e8;',
+      '--tu-accent-fg: #0b1018;',
+      '--tu-accent-soft: rgba(91, 151, 232, 0.16);',
+      '--tu-accent-ink: #8cb9f7;',
+      '--tu-seq-0: #172131;',
+      '--tu-seq-1: #1d3252;',
+      '--tu-seq-2: #284c7e;',
+      '--tu-seq-3: #3d6fb3;',
+      '--tu-seq-4: #5b97e8;',
+      '--tu-ok: #46b89c;',
+      '--tu-warn: #deb04b;',
+      '--tu-err: #eb6b6b;',
+      '--tu-shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 2px 6px rgba(0, 0, 0, 0.28);',
+      '--tu-shadow-dock: 0 1px 0 rgba(148, 163, 184, 0.12), 0 8px 22px -10px rgba(0, 0, 0, 0.55);',
+      '--tu-shadow-3: 0 0 0 1px rgba(148, 163, 184, 0.22), 0 14px 32px -8px rgba(0, 0, 0, 0.62);',
+    ].join('\n        ');
+
     const STUDIO_CSS = `
       /* =======================================================================
          Light Theme (Default & Explicit): Cool Mineral Alabaster Palette
@@ -183,100 +231,12 @@ window.__ModuleLoader__.load({
          ======================================================================= */
       @media (prefers-color-scheme: dark) {
         [data-tokscale-usage]:not([data-tu-theme='light']) {
-          color-scheme: dark;
-          --tu-ink: #e6edf7;
-          --tu-ink-2: #94a3b8;
-          --tu-ink-3: #6b7c93;
-          --tu-s0: #0b1018;
-          --tu-s1: #111824;
-          --tu-s2: #172131;
-          --tu-s3: rgba(17, 24, 36, 0.90);
-          --tu-line: rgba(148, 163, 184, 0.125);
-          --tu-line-strong: rgba(148, 163, 184, 0.23);
-          --tu-grid: rgba(148, 163, 184, 0.075);
-          --tu-track: #1d293d;
-          --tu-tone-1: #cbd5e1;
-          --tu-tone-2: #94a3b8;
-          --tu-tone-3: #64748b;
-          --tu-tone-4: #475569;
-          --tu-tone-5: #334155;
-          --tu-cool-1: #6ca2de;
-          --tu-cool-2: #5db5bb;
-          --tu-cool-3: #8d99d1;
-          --tu-cool-4: #66b59d;
-          --tu-cool-5: #879fb9;
-          --tu-cool-6: #a196cc;
-          --tu-c1: #5c9ce6;
-          --tu-c2: #dc8a6b;
-          --tu-c3: #4db897;
-          --tu-c4: #8c85eb;
-          --tu-c5: #d482a8;
-          --tu-c6: #5cb885;
-          --tu-c7: #d6aa56;
-          --tu-accent: #5b97e8;
-          --tu-accent-fg: #0b1018;
-          --tu-accent-soft: rgba(91, 151, 232, 0.16);
-          --tu-accent-ink: #8cb9f7;
-          --tu-seq-0: #172131;
-          --tu-seq-1: #1d3252;
-          --tu-seq-2: #284c7e;
-          --tu-seq-3: #3d6fb3;
-          --tu-seq-4: #5b97e8;
-          --tu-ok: #46b89c;
-          --tu-warn: #deb04b;
-          --tu-err: #eb6b6b;
-          --tu-shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 2px 6px rgba(0, 0, 0, 0.28);
-          --tu-shadow-dock: 0 1px 0 rgba(148, 163, 184, 0.12), 0 8px 22px -10px rgba(0, 0, 0, 0.55);
-          --tu-shadow-3: 0 0 0 1px rgba(148, 163, 184, 0.22), 0 14px 32px -8px rgba(0, 0, 0, 0.62);
+          ${DARK_PALETTE_VARS}
         }
       }
 
       [data-tokscale-usage][data-tu-theme='dark'] {
-        color-scheme: dark;
-        --tu-ink: #e6edf7;
-        --tu-ink-2: #94a3b8;
-        --tu-ink-3: #6b7c93;
-        --tu-s0: #0b1018;
-        --tu-s1: #111824;
-        --tu-s2: #172131;
-        --tu-s3: rgba(17, 24, 36, 0.90);
-        --tu-line: rgba(148, 163, 184, 0.125);
-        --tu-line-strong: rgba(148, 163, 184, 0.23);
-        --tu-grid: rgba(148, 163, 184, 0.075);
-        --tu-track: #1d293d;
-        --tu-tone-1: #cbd5e1;
-        --tu-tone-2: #94a3b8;
-        --tu-tone-3: #64748b;
-        --tu-tone-4: #475569;
-        --tu-tone-5: #334155;
-        --tu-cool-1: #6ca2de;
-        --tu-cool-2: #5db5bb;
-        --tu-cool-3: #8d99d1;
-        --tu-cool-4: #66b59d;
-        --tu-cool-5: #879fb9;
-        --tu-cool-6: #a196cc;
-        --tu-c1: #5c9ce6;
-        --tu-c2: #dc8a6b;
-        --tu-c3: #4db897;
-        --tu-c4: #8c85eb;
-        --tu-c5: #d482a8;
-        --tu-c6: #5cb885;
-        --tu-c7: #d6aa56;
-        --tu-accent: #5b97e8;
-        --tu-accent-fg: #0b1018;
-        --tu-accent-soft: rgba(91, 151, 232, 0.16);
-        --tu-accent-ink: #8cb9f7;
-        --tu-seq-0: #172131;
-        --tu-seq-1: #1d3252;
-        --tu-seq-2: #284c7e;
-        --tu-seq-3: #3d6fb3;
-        --tu-seq-4: #5b97e8;
-        --tu-ok: #46b89c;
-        --tu-warn: #deb04b;
-        --tu-err: #eb6b6b;
-        --tu-shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 2px 6px rgba(0, 0, 0, 0.28);
-        --tu-shadow-dock: 0 1px 0 rgba(148, 163, 184, 0.12), 0 8px 22px -10px rgba(0, 0, 0, 0.55);
-        --tu-shadow-3: 0 0 0 1px rgba(148, 163, 184, 0.22), 0 14px 32px -8px rgba(0, 0, 0, 0.62);
+        ${DARK_PALETTE_VARS}
       }
 
       /* Shared Geometry, Typography & Motion Invariants */
@@ -578,11 +538,44 @@ window.__ModuleLoader__.load({
       [data-tokscale-usage] .tu-kpi:active { transform: scale(.985); }
       [data-tokscale-usage] .tu-kpi-hero { box-shadow: var(--tu-shadow-1), inset 0 2px 0 var(--tu-accent); }
       [data-tokscale-usage] .tu-summary { display: grid; grid-template-columns: minmax(0, 1.54fr) minmax(0, 1fr); gap: var(--tu-sp-4); align-items: stretch; }
-      [data-tokscale-usage] .tu-tri { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.02fr) minmax(0, 1.24fr); gap: var(--tu-sp-4); align-items: stretch; }
-      [data-tokscale-usage] .tu-deep { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: var(--tu-sp-4); align-items: stretch; content-visibility: auto; contain-intrinsic-size: auto 280px; }
-      [data-tokscale-usage] .tu-deep-single { display: grid; grid-template-columns: minmax(0, 1fr); content-visibility: auto; contain-intrinsic-size: auto 260px; }
+      [data-tokscale-usage] .tu-tri { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.02fr) minmax(0, 1.24fr); gap: var(--tu-sp-4); align-items: stretch; content-visibility: auto; contain-intrinsic-size: auto none auto 320px; }
+      [data-tokscale-usage] .tu-deep { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: var(--tu-sp-4); align-items: stretch; content-visibility: auto; contain-intrinsic-size: auto none auto 280px; }
+      [data-tokscale-usage] .tu-deep-single { display: grid; grid-template-columns: minmax(0, 1fr); content-visibility: auto; contain-intrinsic-size: auto none auto 260px; }
       [data-tokscale-usage] .tu-bento-card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--tu-sp-4); height: 100%; box-sizing: border-box; }
-      [data-tokscale-usage] .tu-tasks-sec { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+      [data-tokscale-usage] .tu-tasks-sec { content-visibility: auto; contain-intrinsic-size: auto none auto 320px; }
+      [data-tokscale-usage] .tu-cal-sec { content-visibility: auto; contain-intrinsic-size: auto none auto 245px; }
+      @supports not (content-visibility: auto) {
+        [data-tokscale-usage] .tu-tri, [data-tokscale-usage] .tu-deep, [data-tokscale-usage] .tu-deep-single, [data-tokscale-usage] .tu-tasks-sec, [data-tokscale-usage] .tu-cal-sec {
+          contain: layout style paint;
+        }
+      }
+      [data-tokscale-usage] .tu-filter-ribbon {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        width: 100%;
+        padding-top: 6px;
+        border-top: 1px solid var(--tu-line);
+      }
+      [data-tokscale-usage] .tu-cal-cluster {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        border-radius: var(--tu-r-md);
+        background: var(--tu-s2);
+        border: 1px solid var(--tu-line);
+      }
+      [data-tokscale-usage] .tu-cal-cluster > .tu-btn {
+        border-color: transparent;
+        background: transparent;
+        box-shadow: none;
+      }
+      [data-tokscale-usage] .tu-cal-cluster > .tu-btn:hover:not(:disabled) {
+        background: var(--tu-s1);
+        border-color: var(--tu-line);
+      }
       [data-tokscale-usage] .tu-tasks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tu-sp-4); align-items: stretch; }
       [data-tokscale-usage] .tu-task-card { border: 1px solid var(--tu-line); background: var(--tu-s1); border-radius: var(--tu-r-md); padding: var(--tu-sp-4); display: flex; flex-direction: column; justify-content: space-between; gap: var(--tu-sp-2); min-width: 0; transition: border-color var(--tu-d1) var(--tu-ease); }
       [data-tokscale-usage] .tu-task-card:hover { border-color: var(--tu-line-strong); }
@@ -593,8 +586,8 @@ window.__ModuleLoader__.load({
       [data-tokscale-usage] .tu-heat-cell:hover { outline: 1px solid color-mix(in oklab, var(--tu-ink) 40%, transparent); }
       [data-tokscale-usage] .tu-heat-cell.in-window { outline: 1px solid color-mix(in oklab, var(--tu-accent) 60%, transparent); }
       [data-tokscale-usage] .tu-heat-cell.selected, [data-tokscale-usage] .tu-heat-cell.linked { outline: 2px solid var(--tu-ink); }
-      [data-tokscale-usage] .tu-cal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; font-size: var(--tu-fs-1); color: var(--tu-ink-3); text-align: center; user-select: none; margin-top: 6px; }
-      [data-tokscale-usage] .tu-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 4px; }
+      [data-tokscale-usage] .tu-cal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; font-size: var(--tu-fs-1); color: var(--tu-ink-3); text-align: center; user-select: none; margin-top: 4px; }
+      [data-tokscale-usage] .tu-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 3px; }
       [data-tokscale-usage] .tu-cal-cell {
         appearance: none;
         font: inherit;
@@ -602,8 +595,8 @@ window.__ModuleLoader__.load({
         background: var(--tu-s1);
         border: 1px solid var(--tu-line);
         border-radius: var(--tu-r-md);
-        padding: 5px 7px 6px;
-        min-height: 52px;
+        padding: 4px 6px 5px;
+        min-height: 44px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -637,12 +630,20 @@ window.__ModuleLoader__.load({
       [data-tokscale-usage] .tu-row-btn:hover { background: var(--tu-s2); }
       [data-tokscale-usage] .tu-ws-row { width: 100%; text-align: left; font: inherit; color: var(--tu-ink); border: 1px solid var(--tu-line); border-radius: var(--tu-r-md); padding: var(--tu-sp-3) var(--tu-sp-4); background: var(--tu-s1); cursor: pointer; display: grid; gap: var(--tu-sp-1); transition: border-color var(--tu-d1) var(--tu-ease), background-color var(--tu-d1) var(--tu-ease); }
       [data-tokscale-usage] .tu-ws-row:hover { border-color: var(--tu-line-strong); }
-      [data-tokscale-usage] button:focus-visible, [data-tokscale-usage] select:focus-visible, [data-tokscale-usage] input:focus-visible, [data-tokscale-usage] svg:focus-visible {
+      [data-tokscale-usage] button:focus-visible, [data-tokscale-usage] select:focus-visible, [data-tokscale-usage] input:focus-visible {
         outline: 2px solid var(--tu-accent);
         outline-offset: 2px;
       }
-      @container studio (max-width: 1120px) {
+      [data-tokscale-usage] svg:focus:not(:focus-visible) { outline: none; }
+      [data-tokscale-usage] svg:focus-visible {
+        outline: 2px solid color-mix(in oklab, var(--tu-accent) 72%, transparent);
+        outline-offset: -2px;
+        border-radius: var(--tu-r-md);
+      }
+      @container studio (max-width: 1260px) {
         [data-tokscale-usage] .tu-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      }
+      @container studio (max-width: 1120px) {
         [data-tokscale-usage] .tu-summary, [data-tokscale-usage] .tu-tri, [data-tokscale-usage] .tu-deep { grid-template-columns: 1fr; }
         [data-tokscale-usage] .tu-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
@@ -2188,7 +2189,14 @@ window.__ModuleLoader__.load({
       }, [selectedDay, windowRange, dayMap, todayStr]);
 
       const [viewMonth, setViewMonth] = useState(() => defaultMonth);
-      const [collapsed, setCollapsed] = useState(false);
+      const [collapsed, setCollapsed] = useState(() => {
+        try { return typeof localStorage !== 'undefined' && localStorage.getItem('tu-cal-collapsed') === '1'; } catch { return false; }
+      });
+      const toggleCollapsed = () => setCollapsed(c => {
+        const next = !c;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem('tu-cal-collapsed', next ? '1' : '0'); } catch { /* ignore */ }
+        return next;
+      });
 
       useEffect(() => {
         if (selectedDay && selectedDay.length >= 7) setViewMonth(selectedDay.slice(0, 7));
@@ -2229,47 +2237,49 @@ window.__ModuleLoader__.load({
               `${activeDays} active d · ${compact(monthTokens)} · ${shortCost(monthCost)} · Click any day to inspect`)
           : t('本月暂无记录 · 单击任意日期或右上角选日跳转', 'No activity this month · Click any day or pick a date'));
 
-      const controlsNode = h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' } },
-        h('button', {
-          type: 'button',
-          className: 'tu-btn',
-          title: t('前一天', 'Previous day'),
-          onClick: () => actions.pickDate(prevDayYmd),
-          style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
-        }, t('‹ 前一天', '‹ Prev d')),
-        canNextDay
-          ? h('button', {
-              type: 'button',
-              className: 'tu-btn',
-              title: t('后一天', 'Next day'),
-              onClick: () => actions.pickDate(nextDayYmd),
-              style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
-            }, t('后一天 ›', 'Next d ›'))
-          : null,
-        h('button', {
-          type: 'button',
-          className: 'tu-btn',
-          'aria-label': t('上个月', 'Previous month'),
-          onClick: () => setViewMonth(shiftCalendarMonth(effMonth, -1)),
-          style: { padding: '2px 8px' },
-        }, '‹'),
-        h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-2)', fontWeight: 600, minWidth: 68, textAlign: 'center' } }, monthTitleText),
-        h('button', {
-          type: 'button',
-          className: 'tu-btn',
-          'aria-label': t('下个月', 'Next month'),
-          disabled: effMonth >= currentMonthStr,
-          onClick: () => setViewMonth(shiftCalendarMonth(effMonth, 1)),
-          style: { padding: '2px 8px' },
-        }, '›'),
-        effMonth !== currentMonthStr
-          ? h('button', {
-              type: 'button',
-              className: 'tu-btn',
-              onClick: () => setViewMonth(currentMonthStr),
-              style: { padding: '2px 8px', fontSize: 'var(--tu-fs-1)' },
-            }, t('本月', 'This mo'))
-          : null,
+      const controlsNode = h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+        h('div', { className: 'tu-cal-cluster' },
+          h('button', {
+            type: 'button',
+            className: 'tu-btn',
+            title: t('前一天', 'Previous day'),
+            onClick: () => actions.pickDate(prevDayYmd),
+            style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
+          }, t('‹ 前一天', '‹ Prev d')),
+          canNextDay
+            ? h('button', {
+                type: 'button',
+                className: 'tu-btn',
+                title: t('后一天', 'Next day'),
+                onClick: () => actions.pickDate(nextDayYmd),
+                style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
+              }, t('后一天 ›', 'Next d ›'))
+            : null),
+        h('div', { className: 'tu-cal-cluster' },
+          h('button', {
+            type: 'button',
+            className: 'tu-btn',
+            'aria-label': t('上个月', 'Previous month'),
+            onClick: () => setViewMonth(shiftCalendarMonth(effMonth, -1)),
+            style: { padding: '2px 7px' },
+          }, '‹'),
+          h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-2)', fontWeight: 600, minWidth: 66, textAlign: 'center', padding: '0 2px' } }, monthTitleText),
+          h('button', {
+            type: 'button',
+            className: 'tu-btn',
+            'aria-label': t('下个月', 'Next month'),
+            disabled: effMonth >= currentMonthStr,
+            onClick: () => setViewMonth(shiftCalendarMonth(effMonth, 1)),
+            style: { padding: '2px 7px' },
+          }, '›'),
+          effMonth !== currentMonthStr
+            ? h('button', {
+                type: 'button',
+                className: 'tu-btn',
+                onClick: () => setViewMonth(currentMonthStr),
+                style: { padding: '2px 7px', fontSize: 'var(--tu-fs-1)' },
+              }, t('本月', 'This mo'))
+            : null),
         h('input', {
           type: 'date',
           className: 'tu-btn',
@@ -2286,11 +2296,11 @@ window.__ModuleLoader__.load({
           type: 'button',
           className: 'tu-btn',
           'aria-expanded': !collapsed,
-          onClick: () => setCollapsed(c => !c),
+          onClick: toggleCollapsed,
           style: { padding: '2px 8px', fontSize: 'var(--tu-fs-1)' },
         }, collapsed ? t('展开日历', 'Expand') : t('收起', 'Hide')));
 
-      return h('section', { id: 'tu-sec-calendar', className: 'tu-card tu-enter' },
+      return h('section', { id: 'tu-sec-calendar', className: 'tu-card tu-enter tu-cal-sec' },
         cardHead(t('用量日历', 'Usage calendar'), metaNode, controlsNode),
         collapsed
           ? null
@@ -4084,9 +4094,15 @@ window.__ModuleLoader__.load({
         sequence.token = null;
         sequence.controller?.abort();
         sequence.controller = null;
-        if (stopPoll && sequence.pollTimer) {
-          clearInterval(sequence.pollTimer);
-          sequence.pollTimer = null;
+        if (stopPoll) {
+          if (sequence.pollTimer) {
+            clearInterval(sequence.pollTimer);
+            sequence.pollTimer = null;
+          }
+          if (sequence.visCleanup) {
+            sequence.visCleanup();
+            sequence.visCleanup = null;
+          }
         }
         if (token) {
           fetch('/tokscale-usage/cancel?id=' + token, { method: 'POST', keepalive: true }).catch(() => {});
@@ -4164,8 +4180,10 @@ window.__ModuleLoader__.load({
           let lastRev = payload.progress?.revision || 0;
           let lastEtag = '';
           if (sequence.pollTimer) clearInterval(sequence.pollTimer);
+          if (sequence.visCleanup) { sequence.visCleanup(); sequence.visCleanup = null; }
           sequence.pollInFlight = false;
-          sequence.pollTimer = setInterval(async () => {
+          const runPollTick = async (ignoreHidden = false) => {
+            if (!ignoreHidden && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
             if (sequence.pollInFlight) return;
             sequence.pollInFlight = true;
             try {
@@ -4200,12 +4218,18 @@ window.__ModuleLoader__.load({
                 }
               }
               if (!st.active) {
-                clearInterval(sequence.pollTimer);
-                sequence.pollTimer = null;
+                if (sequence.pollTimer) { clearInterval(sequence.pollTimer); sequence.pollTimer = null; }
+                if (sequence.visCleanup) { sequence.visCleanup(); sequence.visCleanup = null; }
               }
             } catch { /* ignore transient poll failure */ }
             finally { sequence.pollInFlight = false; }
-          }, 1200);
+          };
+          sequence.pollTimer = setInterval(() => { void runPollTick(false); }, 1200);
+          if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            const onVis = () => { if (document.visibilityState === 'visible') void runPollTick(true); };
+            document.addEventListener('visibilitychange', onVis);
+            sequence.visCleanup = () => document.removeEventListener('visibilitychange', onVis);
+          }
           return true;
         } catch {
           return false;
@@ -4751,13 +4775,32 @@ window.__ModuleLoader__.load({
         return [...agentRules, ...modelRules].join('\n');
       }, [vm.agentOrder, vm.models]);
 
-      // --- Command Bar & Status --------------------------------------------
-      const observedClientNames = new Set(sources.filter(s => s?.observed).map(optionValue));
-      const sortedClients = [...catalog.clients].sort((a, b) => {
+      // --- Command Bar & Status (memoized derived sets/lists & stable memo props) ---
+      const observedClientNames = useMemo(
+        () => new Set(sources.filter(s => s?.observed).map(optionValue)),
+        [sources],
+      );
+      const sortedClients = useMemo(() => [...catalog.clients].sort((a, b) => {
         const ao = observedClientNames.has(optionValue(a)) ? 0 : 1;
         const bo = observedClientNames.has(optionValue(b)) ? 0 : 1;
         return ao - bo || optionLabel(a).localeCompare(optionLabel(b));
-      });
+      }), [catalog.clients, observedClientNames]);
+
+      const windowRange = useMemo(
+        () => ({ sinceDate: meta.sinceDate, untilDate: meta.untilDate }),
+        [meta.sinceDate, meta.untilDate],
+      );
+      const kpiTp = useMemo(() => (data?.throughputSummary
+        ? {
+            ...data.throughputSummary,
+            engineTokensPerSec: vm.cleanEngineTps ?? data.throughputSummary.engineTokensPerSec,
+            avgTokensPerSec: data.throughputSummary.decodeTokensPerSec ?? vm.cleanEngineTps ?? data.throughputSummary.avgTokensPerSec,
+          }
+        : null), [data?.throughputSummary, vm.cleanEngineTps]);
+      const missingClients = useMemo(
+        () => meta?.completeness?.missingClients || activeProgress?.currentClients || EMPTY,
+        [meta?.completeness?.missingClients, activeProgress?.currentClients],
+      );
 
       const dropdown = (value, key, items, prefix) => h('select', {
         value,
@@ -4842,20 +4885,7 @@ window.__ModuleLoader__.load({
               style: { padding: '2px 8px', borderRadius: 999 },
             }, t('⌂ 回到今日', '⌂ Today'))
           : null,
-        statusBadge,
-        ...filterChips.map(([ck, cText, onClear]) => h('button', {
-          key: ck, type: 'button', className: 'tu-btn tu-btn-active', onClick: onClear,
-          style: { padding: '2px 8px', borderRadius: 999 },
-        }, cText + ' ×')),
-        workspaceFilter
-          ? h('button', {
-              type: 'button',
-              className: 'tu-btn',
-              title: t('仅过滤下方任务卡片墙，不影响上方全局图表', 'Filters task cards below only'),
-              onClick: () => setWorkspaceFilter(''),
-              style: { padding: '2px 8px', borderRadius: 999, borderStyle: 'dashed', borderColor: C.accent },
-            }, `${t('任务列表项目', 'Tasks project')}: ${workspaceFilter.split('/').pop()} ×`)
-          : null),
+        statusBadge),
       h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 7 } },
         dropdown(filters.client, 'client', sortedClients, 'Agent'),
         h('button', {
@@ -4895,6 +4925,22 @@ window.__ModuleLoader__.load({
           onClick: cycleTheme,
           style: { padding: '5px 8px' },
         }, themeLabel)),
+      (filterChips.length > 0 || workspaceFilter)
+        ? h('div', { className: 'tu-filter-ribbon' },
+            ...filterChips.map(([ck, cText, onClear]) => h('button', {
+              key: ck, type: 'button', className: 'tu-btn tu-btn-active', onClick: onClear,
+              style: { padding: '2px 8px', borderRadius: 999 },
+            }, cText + ' ×')),
+            workspaceFilter
+              ? h('button', {
+                  type: 'button',
+                  className: 'tu-btn',
+                  title: t('仅过滤下方任务卡片墙，不影响上方全局图表', 'Filters task cards below only'),
+                  onClick: () => setWorkspaceFilter(''),
+                  style: { padding: '2px 8px', borderRadius: 999, borderStyle: 'dashed', borderColor: C.accent },
+                }, `${t('任务列表项目', 'Tasks project')}: ${workspaceFilter.split('/').pop()} ×`)
+              : null)
+        : null,
       sourceProbe?.catalogError ? h('div', { role: 'alert', style: { color: C.error, width: '100%', fontSize: 'var(--tu-fs-xs)' } }, t('无法读取完整 Agent 列表：', 'Could not load the complete agent catalog: ') + sourceProbe.catalogError) : null,
       validation ? h('div', { role: 'alert', style: { color: C.error, width: '100%', fontSize: 'var(--tu-fs-xs)' } }, validation) : null);
 
@@ -4929,17 +4975,11 @@ window.__ModuleLoader__.load({
           monthlyProjection: data.monthlyProjection || null,
           execProfile,
           tm: data.timeMetrics || null,
-          tp: data.throughputSummary
-            ? {
-                ...data.throughputSummary,
-                engineTokensPerSec: vm.cleanEngineTps ?? data.throughputSummary.engineTokensPerSec,
-                avgTokensPerSec: data.throughputSummary.decodeTokensPerSec ?? vm.cleanEngineTps ?? data.throughputSummary.avgTokensPerSec,
-              }
-            : null,
+          tp: kpiTp,
           fallback,
           isSingleDayWindow,
           scanning: Boolean(activeProgress),
-          missingClients: meta?.completeness?.missingClients || activeProgress?.currentClients || EMPTY,
+          missingClients,
           activeAgentsCount: vm.rawAgents.length,
           activeModelsCount: vm.models.length,
           workspacesCount: workspaces.length,
@@ -4951,7 +4991,7 @@ window.__ModuleLoader__.load({
           heatmap,
           weekdayProfile,
           selectedDay: isSingleDay ? filters.since : '',
-          windowRange: { sinceDate: meta.sinceDate, untilDate: meta.untilDate },
+          windowRange,
           hover,
           actions,
         });
@@ -4961,7 +5001,7 @@ window.__ModuleLoader__.load({
           heatmap,
           daily,
           selectedDay: isSingleDay ? filters.since : '',
-          windowRange: { sinceDate: meta.sinceDate, untilDate: meta.untilDate },
+          windowRange,
           actions,
         });
 
