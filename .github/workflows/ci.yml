@@ -27,5 +27,6 @@ jobs:
           node --check lib/tasks.mjs
           node --check lib/views.mjs
           node --check lib/sources.mjs
+          node --check lib/tui-cache.mjs
       - name: Unit tests
         run: npm test

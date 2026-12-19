@@ -301,6 +301,7 @@ test('v0.7.0: avoids host black C.brand, shows Δ pending & session-log fallback
   const text = all.filter(x => typeof x === 'string').join(' ');
   assert.equal(text.includes('▼ 100.0%'), false, 'must never show fake -100% green drop when scan timed out');
   assert.ok(text.includes('Δ pending'), 'renders honest Δ pending badge');
+  assert.ok(text.includes('codex (timeout)'), 'names stale source at top');
   assert.ok(text.includes('≈ 48.50M'), 'renders session-log fallback on hero token card');
   assert.ok(text.includes('Retry codex'), 'renders 1-click Retry codex button');
   assert.ok(text.includes('Subagent · 11-21 10:15 · 01a1fbe3'), 'prettifies raw rollout filename into clean subagent title');

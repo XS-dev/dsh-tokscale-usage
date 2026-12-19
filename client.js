@@ -4059,6 +4059,10 @@ window.__ModuleLoader__.load({
       const [deepReqTab, setDeepReqTab] = useState(null);
       const [diagOpenSignal, setDiagOpenSignal] = useState(0);
       const [themePref, setThemePref] = useState('auto'); // 'auto' | 'light' | 'dark'
+      const [autoRefresh, setAutoRefresh] = useState(true);
+      const [savingAutoRefresh, setSavingAutoRefresh] = useState(false);
+      const [autoRefreshPolicy, setAutoRefreshPolicy] = useState('balanced');
+      const [showRefreshMenu, setShowRefreshMenu] = useState(false);
 
       const [hover] = useState(() => createHoverStore({
         idx: null, date: null, agent: null, model: null,
@@ -4067,6 +4071,8 @@ window.__ModuleLoader__.load({
       const rootRef = useRef(null);
       const prevRangeRef = useRef({ range: 'today', since: '', until: '' });
       const drilledDayRef = useRef('');
+      const refreshClickTimerRef = useRef(null);
+      const refreshMenuRef = useRef(null);
 
       useHostTheme(rootRef, themePref);
 
@@ -4112,7 +4118,11 @@ window.__ModuleLoader__.load({
       const mergeCatalogFromResult = result => {
         const rows = Array.isArray(result?.metrics?.entries) ? result.metrics.entries : EMPTY;
         const sc = result?.meta?.scope;
-        if (sc) setScopeState(sc);
+        if (sc) {
+          setScopeState(sc);
+          if (typeof sc.autoRefresh === 'boolean') setAutoRefresh(sc.autoRefresh);
+          if (typeof sc.autoRefreshPolicy === 'string') setAutoRefreshPolicy(sc.autoRefreshPolicy);
+        }
         setCatalog(old => ({
           clients: sc?.mode === 'custom' && Array.isArray(sc.enabledClients)
             ? distinct(sc.enabledClients)
@@ -4146,6 +4156,7 @@ window.__ModuleLoader__.load({
           const result = await response.json();
           if (id === sequence.current) {
             hover.set({ idx: null, date: null });
+            sequence.lastUpdatedAt = Number(result?.meta?.updatedAt || 0);
             startTrans(() => {
               setApplied(query);
               setData(result);
@@ -4208,6 +4219,7 @@ window.__ModuleLoader__.load({
                     lastEtag = cr.headers?.get?.('etag') || '';
                     const fresh = await cr.json();
                     if (!sequence.controller && querySignature(sequence.latestFilters || target) === reqSig) {
+                      sequence.lastUpdatedAt = Number(fresh?.meta?.updatedAt || 0);
                       startTrans(() => {
                         setApplied(activeQuery);
                         setData(fresh);
@@ -4252,6 +4264,69 @@ window.__ModuleLoader__.load({
         };
       }, [load, triggerProgressive, sequence]);
 
+      // Visible-tab foreground auto-sync (policy interval) + instant cached-report hydration on tab return
+      useEffect(() => {
+        if (!autoRefresh) return undefined;
+        let disposed = false;
+        let lastSyncCheckAt = 0;
+        const fgMs = autoRefreshPolicy === 'fast' ? 120000 : autoRefreshPolicy === 'eco' ? 900000 : 300000;
+        const staleMs = autoRefreshPolicy === 'fast' ? 100000 : autoRefreshPolicy === 'eco' ? 840000 : 270000;
+
+        const syncSilently = async (triggerIfStale = true) => {
+          if (disposed || sequence.pollTimer || sequence.controller) return;
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+          const target = sequence.latestFilters || initialFilters;
+          const reqSig = querySignature(target);
+          try {
+            const cp = new URLSearchParams({ client: target.client, model: target.model, range: target.range, rich: '1' });
+            if (target.range === 'custom' && target.since && target.until) {
+              cp.set('since', target.since);
+              cp.set('until', target.until);
+            }
+            const res = await fetch('/tokscale-usage/cached-report?' + cp.toString(), { cache: 'no-store' });
+            if (disposed) return;
+            const fresh = (res.ok && res.status === 200) ? await res.json() : null;
+            if (disposed || sequence.controller || querySignature(sequence.latestFilters || initialFilters) !== reqSig) return;
+            const freshUpdatedAt = Number(fresh?.meta?.updatedAt || 0);
+            if (fresh && (freshUpdatedAt > (sequence.lastUpdatedAt || 0) || !(sequence.lastUpdatedAt > 0))) {
+              sequence.lastUpdatedAt = freshUpdatedAt;
+              startTrans(() => {
+                setApplied(target);
+                setData(fresh);
+              });
+              if (fresh?.meta?.progress) setProgress(fresh.meta.progress);
+              mergeCatalogFromResult(fresh);
+            }
+            if (triggerIfStale && !sequence.pollTimer && (
+              !fresh ||
+              Boolean(fresh.meta?.stale) ||
+              (Date.now() - freshUpdatedAt >= staleMs)
+            )) {
+              void triggerProgressive(target, false);
+            }
+          } catch { /* ignore transient background sync error */ }
+        };
+
+        const fgTimer = setInterval(() => { void syncSilently(true); }, fgMs);
+        fgTimer.unref?.();
+
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+          const now = Date.now();
+          if (now - lastSyncCheckAt < 15000) return;
+          lastSyncCheckAt = now;
+          void syncSilently(true);
+        };
+        const hasDoc = typeof document !== 'undefined' && typeof document.addEventListener === 'function';
+        if (hasDoc) document.addEventListener('visibilitychange', onVisible);
+
+        return () => {
+          disposed = true;
+          clearInterval(fgTimer);
+          if (hasDoc) document.removeEventListener('visibilitychange', onVisible);
+        };
+      }, [sequence, triggerProgressive, autoRefresh, autoRefreshPolicy]);
+
       const cancel = () => {
         sequence.current++;
         stopQuery(true);
@@ -4271,7 +4346,11 @@ window.__ModuleLoader__.load({
           if (controller.signal.aborted) return null;
           sequence.catalogLoaded = !value?.catalogError;
           setSourceProbe(value);
-          if (value?.scope) setScopeState(value.scope);
+          if (value?.scope) {
+            setScopeState(value.scope);
+            if (typeof value.scope.autoRefresh === 'boolean') setAutoRefresh(value.scope.autoRefresh);
+            if (typeof value.scope.autoRefreshPolicy === 'string') setAutoRefreshPolicy(value.scope.autoRefreshPolicy);
+          }
           if (Array.isArray(value?.allClients) && value.allClients.length) setAllEngineCatalog(value.allClients);
           else if (Array.isArray(value?.clients) && value.clients.length) setAllEngineCatalog(prev => prev.length ? prev : value.clients);
           setCatalog(old => ({
@@ -4430,6 +4509,11 @@ window.__ModuleLoader__.load({
         }
         sequence.latestFilters = filters;
         if (refresh && data?.meta?.derivedFromBase) {
+          // Consume a newer local terminal report first; a second refresh still forces a scan.
+          const oldStamp = data.meta.terminalAt || 0;
+          const cached = await load(filters, false, true);
+          if (sequence.latestFilters !== filters) return;
+          if (!cached?.meta?.stale && cached?.meta?.terminalAt > oldStamp) return;
           const startedProg = await triggerProgressive(filters, false);
           if (startedProg) return;
         }
@@ -4823,7 +4907,7 @@ window.__ModuleLoader__.load({
       const showReportStatus = Boolean(applied && (dirty || busy || meta.stale));
       const reportStatus = showReportStatus ? [
         reportScope && (dirty ? t('显示 ', 'Showing ') : '') + reportScope,
-        busy ? t('更新中', 'Updating') : meta.stale ? t('上次缓存', 'Last cached report') : null,
+        busy ? t('更新中', 'Updating') : meta.stale ? t('缓存已过期', 'Last cached report') : null,
       ].filter(Boolean).join(' · ') : '';
 
       const statusBadge = activeProgress
@@ -4856,6 +4940,106 @@ window.__ModuleLoader__.load({
       const rangeOptions = RANGE_KEYS.map(rk => [rk, RANGE_LABELS[rk]]);
       const cycleTheme = () => setThemePref(prev => (prev === 'auto' ? 'light' : prev === 'light' ? 'dark' : 'auto'));
       const themeLabel = themePref === 'light' ? t('☀ 浅色', '☀ Light') : themePref === 'dark' ? t('☾ 深色', '☾ Dark') : t('◐ 自动', '◐ Auto');
+
+      const REFRESH_POLICIES = [
+        { key: 'fast', zhLabel: '高频实时', enLabel: 'Fast Sync', zhShort: '高频', enShort: 'Fast', zhDetail: '前台 2 分钟 · 后台 5 分钟', enDetail: '2m visible · 5m hidden' },
+        { key: 'balanced', zhLabel: '均衡保鲜（默认）', enLabel: 'Balanced (Default)', zhShort: '', enShort: '', zhDetail: '前台 5 分钟 · 后台 15 分钟', enDetail: '5m visible · 15m hidden' },
+        { key: 'eco', zhLabel: '低频节能', enLabel: 'Eco Saver', zhShort: '节能', enShort: 'Eco', zhDetail: '前台 15 分钟 · 后台 30 分钟', enDetail: '15m visible · 30m hidden' },
+        { key: 'visible', zhLabel: '仅前台同步', enLabel: 'Visible Only', zhShort: '仅前台', enShort: 'Visible', zhDetail: '前台 5 分钟 · 隐藏不刷新', enDetail: '5m visible · paused hidden' },
+      ];
+      const activePolicyDef = REFRESH_POLICIES.find(p => p.key === autoRefreshPolicy) || REFRESH_POLICIES[1];
+
+      useEffect(() => () => {
+        if (refreshClickTimerRef.current) {
+          clearTimeout(refreshClickTimerRef.current);
+          refreshClickTimerRef.current = null;
+        }
+      }, []);
+
+      useEffect(() => {
+        if (!showRefreshMenu || typeof document === 'undefined') return undefined;
+        const onPointerDown = e => {
+          if (refreshMenuRef.current && !refreshMenuRef.current.contains(e.target)) {
+            setShowRefreshMenu(false);
+          }
+        };
+        const onKeyDown = e => {
+          if (e.key === 'Escape') setShowRefreshMenu(false);
+        };
+        document.addEventListener('mousedown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+          document.removeEventListener('mousedown', onPointerDown);
+          document.removeEventListener('keydown', onKeyDown);
+        };
+      }, [showRefreshMenu]);
+
+      const updateAutoRefresh = useCallback(async ({ enabled, policy } = {}) => {
+        if (savingAutoRefresh) return;
+        const prevEnabled = autoRefresh;
+        const prevPolicy = autoRefreshPolicy;
+        const nextEnabled = typeof enabled === 'boolean' ? enabled : prevEnabled;
+        const nextPolicy = typeof policy === 'string' ? policy : prevPolicy;
+        setValidation('');
+        setAutoRefresh(nextEnabled);
+        setAutoRefreshPolicy(nextPolicy);
+        setSavingAutoRefresh(true);
+        try {
+          const body = {};
+          if (typeof enabled === 'boolean') body.autoRefresh = enabled;
+          if (typeof policy === 'string') body.autoRefreshPolicy = policy;
+          const res = await fetch('/tokscale-usage/sources', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = String(payload?.error || ('HTTP ' + res.status));
+            if (res.status === 400 && /enabledClients|invalid scope payload/i.test(msg)) {
+              setValidation(t(
+                '已切换前端自动保鲜状态；检测到后端插件尚未重启，请完全退出并重启 DeepSeek Harness 以持久化并同步后台调度。',
+                'Frontend auto-refresh updated; restart DeepSeek Harness completely to load the updated backend plugin and persist background scheduling.',
+              ));
+              return;
+            }
+            throw new Error(msg);
+          }
+          if (payload?.scope) {
+            setScopeState(payload.scope);
+            if (typeof payload.scope.autoRefresh === 'boolean') setAutoRefresh(payload.scope.autoRefresh);
+            if (typeof payload.scope.autoRefreshPolicy === 'string') setAutoRefreshPolicy(payload.scope.autoRefreshPolicy);
+          }
+        } catch (err) {
+          setAutoRefresh(prevEnabled);
+          setAutoRefreshPolicy(prevPolicy);
+          setValidation(t('保存自动保鲜设置失败：', 'Failed to save auto-refresh setting: ') + String(err?.message || err));
+        } finally {
+          setSavingAutoRefresh(false);
+        }
+      }, [autoRefresh, autoRefreshPolicy, savingAutoRefresh]);
+
+      const handleAutoRefreshClick = () => {
+        if (savingAutoRefresh) return;
+        if (showRefreshMenu) {
+          setShowRefreshMenu(false);
+          return;
+        }
+        if (refreshClickTimerRef.current) clearTimeout(refreshClickTimerRef.current);
+        refreshClickTimerRef.current = setTimeout(() => {
+          refreshClickTimerRef.current = null;
+          void updateAutoRefresh({ enabled: !autoRefresh });
+        }, 220);
+      };
+
+      const handleAutoRefreshDoubleClick = e => {
+        e.preventDefault();
+        if (refreshClickTimerRef.current) {
+          clearTimeout(refreshClickTimerRef.current);
+          refreshClickTimerRef.current = null;
+        }
+        setShowRefreshMenu(prev => !prev);
+      };
 
       const commandBar = h('form', {
         onSubmit: e => { e.preventDefault(); void submitFilters(false); },
@@ -4918,6 +5102,126 @@ window.__ModuleLoader__.load({
         busy
           ? h('button', { type: 'button', className: 'tu-btn', onClick: cancel }, t('取消查询', 'Cancel query'))
           : h('button', { type: 'button', className: 'tu-btn', onClick: () => void submitFilters(true) }, t('刷新数据', 'Refresh data')),
+        h('div', {
+          ref: refreshMenuRef,
+          style: { position: 'relative', display: 'inline-flex', alignItems: 'center' },
+        },
+        h('button', {
+          type: 'button',
+          className: 'tu-btn',
+          'aria-pressed': autoRefresh,
+          'aria-expanded': showRefreshMenu,
+          'aria-haspopup': 'menu',
+          disabled: savingAutoRefresh,
+          title: autoRefresh
+            ? t(
+                `自动保鲜已开启（${activePolicyDef.zhLabel}：${activePolicyDef.zhDetail}）\n单击关闭 · 双击选择保鲜策略`,
+                `Auto-refresh ON (${activePolicyDef.enLabel}: ${activePolicyDef.enDetail})\nClick to turn off · Double-click for policies`,
+              )
+            : t(
+                `自动保鲜已关闭（当前预设：${activePolicyDef.zhLabel}）\n单击开启 · 双击选择保鲜策略`,
+                `Auto-refresh OFF (preset: ${activePolicyDef.enLabel})\nClick to turn on · Double-click for policies`,
+              ),
+          onClick: handleAutoRefreshClick,
+          onDoubleClick: handleAutoRefreshDoubleClick,
+          style: autoRefresh
+            ? { padding: '5px 8px', borderColor: C.accent, background: C.accentSoft }
+            : { padding: '5px 8px', color: C.muted, borderStyle: 'dashed', opacity: 0.78 },
+        }, !autoRefresh
+          ? t('⏸ 自动保鲜: 关', '⏸ Auto: Off')
+          : activePolicyDef.zhShort
+            ? t(`⟳ 自动保鲜·${activePolicyDef.zhShort}`, `⟳ Auto·${activePolicyDef.enShort}`)
+            : t('⟳ 自动保鲜', '⟳ Auto')),
+        showRefreshMenu
+          ? h('div', {
+              role: 'menu',
+              'aria-label': t('自动保鲜策略选择', 'Auto-refresh policy selector'),
+              style: {
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                right: 0,
+                zIndex: 40,
+                minWidth: 232,
+                padding: 6,
+                borderRadius: 'var(--tu-r-md)',
+                border: '1px solid ' + C.lineStrong,
+                background: C.s3,
+                WebkitBackdropFilter: 'blur(12px) saturate(1.35)',
+                backdropFilter: 'blur(12px) saturate(1.35)',
+                boxShadow: 'var(--tu-shadow-3)',
+                display: 'grid',
+                gap: 4,
+              },
+            },
+            h('div', {
+              style: {
+                fontSize: 11,
+                fontWeight: 600,
+                color: C.ink3,
+                padding: '2px 6px 4px',
+                borderBottom: '1px solid ' + C.line,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              },
+            },
+              h('span', null, t('选择保鲜策略', 'Refresh Policy')),
+              h('span', { style: { fontWeight: 400 } }, t('双击切换', '2x Click'))),
+            ...REFRESH_POLICIES.map(p => {
+              const selected = autoRefresh && autoRefreshPolicy === p.key;
+              const presetSelected = !autoRefresh && autoRefreshPolicy === p.key;
+              return h('button', {
+                key: p.key,
+                type: 'button',
+                role: 'menuitemradio',
+                'aria-checked': selected,
+                disabled: savingAutoRefresh,
+                onClick: () => {
+                  setShowRefreshMenu(false);
+                  void updateAutoRefresh({ enabled: true, policy: p.key });
+                },
+                style: {
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '6px 8px',
+                  borderRadius: 'calc(var(--tu-r-md) - 2px)',
+                  border: '1px solid ' + (selected ? C.accent : presetSelected ? C.lineStrong : 'transparent'),
+                  background: selected ? C.accentSoft : 'transparent',
+                  color: selected ? C.accentInk : C.ink,
+                  cursor: 'pointer',
+                  font: 'inherit',
+                  display: 'grid',
+                  gap: 2,
+                },
+              },
+                h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, fontWeight: selected ? 600 : 500 } },
+                  h('span', null, t(p.zhLabel, p.enLabel)),
+                  h('span', { style: { fontSize: 11, color: selected ? C.accentInk : C.ink3 } }, selected ? '✓' : presetSelected ? t('预设', 'Preset') : '')),
+                h('div', { style: { fontSize: 11, color: C.ink3 } }, t(p.zhDetail, p.enDetail)));
+            }),
+            h('div', { style: { borderTop: '1px solid ' + C.line, paddingTop: 4, marginTop: 2 } },
+              h('button', {
+                type: 'button',
+                role: 'menuitem',
+                disabled: savingAutoRefresh || !autoRefresh,
+                onClick: () => {
+                  setShowRefreshMenu(false);
+                  void updateAutoRefresh({ enabled: false });
+                },
+                style: {
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '5px 8px',
+                  borderRadius: 'calc(var(--tu-r-md) - 2px)',
+                  border: '1px solid transparent',
+                  background: 'transparent',
+                  color: autoRefresh ? C.muted : C.ink3,
+                  cursor: autoRefresh ? 'pointer' : 'default',
+                  font: 'inherit',
+                  fontSize: 12,
+                },
+              }, autoRefresh ? t('⏸ 关闭自动保鲜', '⏸ Turn Off Auto-refresh') : t('✓ 当前已关闭自动保鲜', '✓ Auto-refresh is Off'))))
+          : null),
         h('button', {
           type: 'button',
           className: 'tu-btn',
@@ -4967,6 +5271,18 @@ window.__ModuleLoader__.load({
         const fallback = data.fallback || null;
         const isZeroWindow = m.totalTokens === 0 && entries.length === 0 && daily.length === 0 && tasks.length === 0;
 
+        const freshnessNotice = meta.completeness?.complete === false && missingClients.length
+              ? h('div', { role: 'status', style: { color: C.warn, fontWeight: 600, overflowWrap: 'anywhere' } },
+                  t('数据未更新完整：', 'Incomplete data: '),
+                  missingClients.map(name => {
+                    const reason = meta.completeness.reasons?.[name] || '';
+                    const cause = /timeout|timed out/i.test(reason) ? t('超时', 'timeout')
+                      : reason === 'stale' ? t('过期', 'stale') : t('未完成', 'incomplete');
+                    const stamp = data.sources?.find(s => s.name === name)?.updatedAt;
+                    return name + ' (' + cause + (stamp ? ' · ' + time(stamp) : '') + ')';
+                  }).join(' / '),
+                  t('。总量可能包含旧值，已暂停环比。', '. Totals may include older data; comparison paused.'))
+              : null;
         const kpiNode = h(KpiStrip, {
           m,
           daily,
@@ -5007,6 +5323,7 @@ window.__ModuleLoader__.load({
 
         if (isZeroWindow && heatmap.length > 0) {
           results = h(React.Fragment, null,
+            freshnessNotice,
             kpiNode,
             h('div', { className: 'tu-summary' },
               h(SmartEmptyCard, { heatmap, actions }),
@@ -5021,6 +5338,7 @@ window.__ModuleLoader__.load({
           const hasTrendRow = daily.length > 0 || heatmap.length > 0 || hourly.length > 0;
 
           results = h(React.Fragment, null,
+            freshnessNotice,
             kpiNode,
             fallback?.totalTokens > 0
               ? h(FallbackBanner, { fallback, completeness: meta.completeness, actions })

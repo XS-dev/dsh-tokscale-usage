@@ -2,12 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { apply } from '../index.mjs';
 import { buildArgs, extractPerformance } from '../lib/tokscale.mjs';
 import {
   Store, sliceGraphReport, buildHeatmap, buildCalendarDays, computePeriodDelta, deriveHourlyWindow, mergeHourlySupplement, attachThroughput, todayDateLocal, shiftDateLocal, resolveDateWindow,
 } from '../lib/store.mjs';
 import { collectTaskUsage } from '../lib/tasks.mjs';
+import { parseSnapshot } from '../lib/tui-cache.mjs';
 
 const workRoot = fileURLToPath(new URL('./.work/v3-analytics/', import.meta.url));
 fs.mkdirSync(workRoot, { recursive: true });
@@ -20,6 +23,90 @@ function makeHome() {
   process.env.TOKSCALE_CONFIG_DIR = dir;
   return dir;
 }
+
+test('TUI snapshot replaces stale days, reconciles model totals and respects scope without scanning', async t => {
+  const dir = makeHome();
+  const today = todayDateLocal(), yesterday = shiftDateLocal(today, -1);
+  const store = new Store({}, quiet, { runView: () => assert.fail('unexpected scan') });
+  t.after(() => store.dispose());
+  store.setScope({ enabledClients: ['antigravity', 'codex', 'dsh'] });
+  const row = (name, input, messages) => [name, { tokens: { input }, models: [
+    ['model', { provider: 'local', tokens: { input }, cost: 0, messages }],
+  ] }];
+  const daily = [
+    { date: today, tokens: { input: 1100302088 }, messageCount: 4350, sourceBreakdown: [
+      row('antigravity-extension', 904056565, 3199), row('codex', 195912088, 1149), row('dsh', 333435, 2)] },
+    { date: yesterday, tokens: { input: 123 }, messageCount: 2, sourceBreakdown: [row('codex', 100, 1), row('zcode', 23, 1)] },
+  ];
+  const timestamp = Date.now() - 1000;
+  const cache = { schemaVersion: 11, timestamp, enabledClients: ['antigravity-extension','antigravity-cli','codex','dsh','zcode'],
+    reportScope: { since: null, until: null, year: null }, includeSynthetic: false, data: { daily, totalTokens: 1100302211, undatedTokens: 0 } };
+  fs.mkdirSync(path.join(dir, 'cache'));
+  assert.equal(parseSnapshot({ ...cache, reportScope: { since: today } }, ['codex']), null);
+  assert.equal(parseSnapshot(cache, ['claude']), null);
+  assert.equal(parseSnapshot({ ...cache, data: { ...cache.data, totalTokens: 1 } }, ['codex']), null);
+  fs.writeFileSync(path.join(dir, 'cache', 'tui-data-cache.json'), JSON.stringify(cache));
+  store._base.graph60d = { contributions: [today,yesterday].map(date => ({ date, clients: [
+    { client: 'antigravity-extension', modelId: 'old', tokens: { input: 381879499 }, messages: 1400 },
+  ] })) };
+  store._base.clientScan.antigravity = { error: 'timeout', errorAt: timestamp - 1 };
+  const q = await store.query({ includeRich: true, cacheOnly: true, range: 'today' });
+  assert.equal(q.metrics.totalTokens, 1100302088);
+  assert.equal(q.metrics.messages, 4350);
+  assert.equal(q.meta.completeness.complete, true);
+  assert.equal(q.calendarDays.find(x => x.date === yesterday).tokens, 100);
+  assert.equal((await store.buildRichDashboardPayload({ client: 'codex' })).metrics.totalTokens, 195912088);
+});
+
+test('rollover reopens an unfinished day, not older reconciled history, including after restart', async t => {
+  makeHome();
+  const today = todayDateLocal(), yesterday = shiftDateLocal(today, -1), older = shiftDateLocal(today, -2);
+  const calls = [];
+  const daily = (date, input) => ({ date, clients: [{ client: 'codex', modelId: 'test', tokens: { input }, messages: 1 }] });
+  const store = new Store({}, quiet, { runView: async o => {
+    if (o.sub !== 'graph') return { data: { entries: [] } };
+    calls.push(o.since);
+    return { data: { contributions: [daily(older, 3), daily(yesterday, 120), daily(today, 7)] } };
+  } });
+  t.after(() => store.dispose());
+  store.setScope({ enabledClients: ['codex'] });
+  Object.assign(store._base, {
+    graph60d: { contributions: [daily(older, 999), daily(yesterday, 50)] }, graphCoversAll: true,
+    tuiAt: Date.parse(yesterday + 'T12:00:00'), tuiClients: ['codex'],
+    clientScan: { codex: { through: yesterday, okAt: Date.parse(yesterday + 'T12:00:00') } },
+  });
+  await store.startProgressiveRefresh({ range: 'today' });
+  assert.equal(calls[0], yesterday);
+  const reopened = new Store({}, quiet);
+  t.after(() => reopened.dispose());
+  const result = await reopened.buildRichDashboardPayload({ range: 'days3' });
+  assert.equal(result.metrics.totalTokens, 1126);
+  assert.equal(result.periodDelta.spanDays, 3);
+});
+
+test('a timed out extension remains incomplete even with cached tokens and successful CLI', async t => {
+  makeHome();
+  const today = todayDateLocal();
+  const store = new Store({}, quiet, { runView: async opts => {
+    if (opts.client === 'antigravity-extension') throw Error('tokscale timed out after 95000ms');
+    return { data: { contributions: [], entries: [] } };
+  } });
+  t.after(() => store.dispose());
+  store.setScope({ enabledClients: ['antigravity'] });
+  store._base.graph60d = { contributions: [{ date: today, clients: [
+    { client: 'antigravity-extension', tokens: { input: 123 }, modelId: 'old', messages: 1 },
+  ] }] };
+  await store.startProgressiveRefresh();
+  const reopened = new Store({}, quiet);
+  t.after(() => reopened.dispose());
+  const q = await reopened.buildRichDashboardPayload({});
+  assert.equal(q.metrics.totalTokens, 123);
+  assert.deepEqual(q.meta.completeness.missingClients, ['antigravity']);
+  assert.equal(q.meta.stale, true);
+  assert.equal(q.periodDelta.unavailable, 'scan-incomplete');
+  assert.equal(reopened._base.clientScan['antigravity-extension'].error, 'timeout');
+  assert.ok(reopened._base.clientScan['antigravity-cli'].okAt);
+});
 
 test('buildArgs supports graph (no --json) and time-metrics (--json)', () => {
   assert.deepEqual(
@@ -723,6 +810,209 @@ test('B1: _syncBaseFromDiskIfNewerAsync throttles redundant disk reads and merge
   await store._syncBaseFromDiskIfNewerAsync({ minIntervalMs: 0 });
   assert.equal(store._base.graph60dAt, 5000, 'merges newer external disk base asynchronously');
   assert.equal(store._progress.revision, initialRev + 1, 'increments revision on external merge');
+});
+
+test('background auto-refresh triggers when stale/missing, skips when fresh or busy, and stops on dispose', async t => {
+  makeHome();
+  let todayScans = 0;
+  const today = todayDateLocal();
+  const runner = async opts => {
+    if (opts.sub === 'graph') {
+      todayScans++;
+      return {
+        data: {
+          meta: {},
+          summary: { clients: opts.client.split(',') },
+          contributions: [
+            {
+              date: today,
+              totals: { tokens: 100, cost: 0.1, messages: 1 },
+              clients: [{ client: opts.client.split(',')[0], modelId: 'm1', tokens: { input: 80, output: 20 }, cost: 0.1, messages: 1 }],
+            },
+          ],
+        },
+        args: [],
+      };
+    }
+    if (opts.sub === 'hourly') return { data: { entries: [] }, args: [] };
+    if (opts.sub === 'time-metrics') return { data: { metrics: { session_count: 1 } }, args: [] };
+    return { data: { entries: [] }, args: [] };
+  };
+
+  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: runner });
+  t.after(() => store.dispose());
+  store.setScope({ mode: 'custom', enabledClients: ['dsh'] });
+
+  // 1. Missing today scan -> triggers startProgressiveRefresh({ range: 'today' })
+  const r1 = store.maybeBackgroundRefresh({ minGapMs: 300000 });
+  assert.deepEqual(r1, { started: true, reason: 'triggered' });
+
+  // 2. While active -> skips as busy
+  const r2 = store.maybeBackgroundRefresh({ minGapMs: 300000 });
+  assert.deepEqual(r2, { started: false, reason: 'busy' });
+
+  await store._progressivePromise;
+  assert.equal(todayScans, 1);
+
+  // 3. Immediately after completion (< minGapMs) -> skips as fresh
+  const r3 = store.maybeBackgroundRefresh({ minGapMs: 300000 });
+  assert.deepEqual(r3, { started: false, reason: 'fresh' });
+
+  // 4. Scheduler fires startup/interval and stops cleanly on dispose
+  store._base.clientScan.dsh.okAt = Date.now() - 10000;
+  store.startBackgroundScheduler({ intervalMs: 50, startupDelayMs: 20, minGapMs: 1 });
+  await new Promise(r => setTimeout(r, 90));
+  assert.ok(todayScans >= 2, `expected background scheduler to trigger >= 2 scans, got ${todayScans}`);
+
+  const countBeforeDispose = todayScans;
+  store.dispose();
+  await new Promise(r => setTimeout(r, 80));
+  assert.equal(todayScans, countBeforeDispose, 'no further scans after dispose');
+});
+
+test('autoRefresh toggle persists in scope.json, pauses/resumes background scheduler, and respects disabled state', async t => {
+  const dir = makeHome();
+  let todayScans = 0;
+  const today = todayDateLocal();
+  const runner = async opts => {
+    if (opts.sub === 'graph') {
+      todayScans++;
+      return {
+        data: {
+          meta: {},
+          summary: { clients: opts.client.split(',') },
+          contributions: [{ date: today, totals: { tokens: 50, cost: 0.05, messages: 1 }, clients: [{ client: 'dsh', modelId: 'm1', tokens: { input: 50 }, cost: 0.05, messages: 1 }] }],
+        },
+        args: [],
+      };
+    }
+    return opts.sub === 'time-metrics' ? { data: { metrics: { session_count: 1 } }, args: [] } : { data: { entries: [] }, args: [] };
+  };
+
+  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: runner });
+  t.after(() => store.dispose());
+  store.setScope({ mode: 'custom', enabledClients: ['dsh'] });
+  assert.equal(store.getScope().autoRefresh, true);
+
+  store.startBackgroundScheduler({ intervalMs: 60, startupDelayMs: 30, minGapMs: 1 });
+  const offScope = store.setScope({ autoRefresh: false });
+  assert.equal(offScope.autoRefresh, false);
+  assert.deepEqual(offScope.enabledClients, ['dsh']);
+  assert.deepEqual(store.maybeBackgroundRefresh({ minGapMs: 1 }), { started: false, reason: 'disabled' });
+  await new Promise(r => setTimeout(r, 90));
+  assert.equal(todayScans, 0, 'scheduler stops while autoRefresh=false');
+
+  // Persisted across restart
+  const store2 = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: runner });
+  t.after(() => store2.dispose());
+  assert.equal(store2.getScope().autoRefresh, false);
+
+  // Re-enabling resumes stored background scheduler
+  const onScope = store.setScope({ autoRefresh: true });
+  assert.equal(onScope.autoRefresh, true);
+  await new Promise(r => setTimeout(r, 80));
+  assert.ok(todayScans >= 1, 're-enabling autoRefresh resumes scheduler');
+});
+
+test('autoRefreshPolicy persists across restart, pauses background timer in visible mode, and rejects invalid policies', async t => {
+  makeHome();
+  let todayScans = 0;
+  const today = todayDateLocal();
+  const runner = async opts => {
+    if (opts.sub === 'graph') {
+      todayScans++;
+      return {
+        data: {
+          meta: {},
+          summary: { clients: opts.client.split(',') },
+          contributions: [{ date: today, totals: { tokens: 20, cost: 0.02, messages: 1 }, clients: [{ client: 'dsh', modelId: 'm1', tokens: { input: 20 }, cost: 0.02, messages: 1 }] }],
+        },
+        args: [],
+      };
+    }
+    return opts.sub === 'time-metrics' ? { data: { metrics: { session_count: 1 } }, args: [] } : { data: { entries: [] }, args: [] };
+  };
+
+  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: runner });
+  t.after(() => store.dispose());
+  store.setScope({ mode: 'custom', enabledClients: ['dsh'] });
+  assert.equal(store.getScope().autoRefreshPolicy, 'balanced');
+
+  assert.throws(() => store.setScope({ autoRefreshPolicy: 'turbo' }), /invalid autoRefreshPolicy/);
+
+  const ecoScope = store.setScope({ autoRefreshPolicy: 'eco' });
+  assert.equal(ecoScope.autoRefreshPolicy, 'eco');
+
+  // Persisted across restart
+  const store2 = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: runner });
+  t.after(() => store2.dispose());
+  assert.equal(store2.getScope().autoRefreshPolicy, 'eco');
+
+  // Visible policy disables background scheduler and skips maybeBackgroundRefresh
+  store.startBackgroundScheduler({ intervalMs: 40, startupDelayMs: 15, minGapMs: 1 });
+  const visibleScope = store.setScope({ autoRefreshPolicy: 'visible' });
+  assert.equal(visibleScope.autoRefreshPolicy, 'visible');
+  assert.deepEqual(store.maybeBackgroundRefresh({ minGapMs: 1 }), { started: false, reason: 'visible-only' });
+  await new Promise(r => setTimeout(r, 90));
+  assert.equal(todayScans, 0, 'visible policy pauses background scheduler');
+
+  // Switching back to fast resumes stored scheduler
+  const fastScope = store.setScope({ autoRefreshPolicy: 'fast' });
+  assert.equal(fastScope.autoRefreshPolicy, 'fast');
+  await new Promise(r => setTimeout(r, 80));
+  assert.ok(todayScans >= 1, 'fast policy resumes background scheduler');
+});
+
+test('POST /tokscale-usage/sources supports partial autoRefresh and autoRefreshPolicy updates without resetting enabledClients', async t => {
+  makeHome();
+  const routes = [];
+  const effects = [];
+  const ctx = {
+    logger: () => quiet,
+    webServer: { register: r => { routes.push(r); return () => {}; } },
+    effect: fn => { effects.push(fn); },
+  };
+  const { store } = apply(ctx, { tokscaleBin: process.execPath, scanTimeoutMs: 5000, bgRefreshIntervalMs: 0 });
+  t.after(() => {
+    for (const ef of effects) { try { ef()?.(); } catch { /* ignore */ } }
+    store.dispose();
+  });
+
+  store.setScope({ mode: 'custom', enabledClients: ['dsh', 'codex'] });
+  const sourcesRoute = routes.find(r => r.path === '/tokscale-usage/sources');
+  assert.ok(sourcesRoute, '/tokscale-usage/sources route should be registered');
+
+  const postSources = body => new Promise(resolve => {
+    const req = Readable.from([JSON.stringify(body)]);
+    req.method = 'POST';
+    req.url = '/tokscale-usage/sources';
+    req.headers = { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080' };
+    let statusCode = 0;
+    let rawBody = '';
+    const res = {
+      writeHead(code) { statusCode = code; },
+      end(chunk) {
+        if (chunk) rawBody += String(chunk);
+        resolve({ statusCode, body: rawBody ? JSON.parse(rawBody) : null });
+      },
+    };
+    void sourcesRoute.handler(req, res);
+  });
+
+  const offRes = await postSources({ autoRefresh: false });
+  assert.equal(offRes.statusCode, 200);
+  assert.equal(offRes.body.scope.autoRefresh, false);
+  assert.deepEqual(offRes.body.scope.enabledClients, ['dsh', 'codex']);
+
+  const fastRes = await postSources({ autoRefresh: true, autoRefreshPolicy: 'fast' });
+  assert.equal(fastRes.statusCode, 200);
+  assert.equal(fastRes.body.scope.autoRefresh, true);
+  assert.equal(fastRes.body.scope.autoRefreshPolicy, 'fast');
+  assert.deepEqual(fastRes.body.scope.enabledClients, ['dsh', 'codex']);
+
+  const badRes = await postSources({ autoRefreshPolicy: 'invalid' });
+  assert.equal(badRes.statusCode, 400);
+  assert.match(badRes.body.error, /invalid autoRefreshPolicy/);
 });
 
 

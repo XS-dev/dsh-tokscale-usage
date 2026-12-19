@@ -9,6 +9,7 @@ import { apply, name, inject } from '../index.mjs';
 const workRoot = fileURLToPath(new URL('./.work/integration/', import.meta.url));
 fs.mkdirSync(workRoot, { recursive: true });
 process.env.DSH_HOME = fs.mkdtempSync(path.join(workRoot, 'home-'));
+process.env.TOKSCALE_CONFIG_DIR = process.env.DSH_HOME;
 
 const MISSING_BIN = path.join(process.env.DSH_HOME, 'missing-bin.exe');
 

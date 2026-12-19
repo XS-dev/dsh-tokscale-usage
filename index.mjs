@@ -13,6 +13,8 @@ export const inject = ['tools', 'webServer', 'commands'];
 const DEFAULTS = {
   client: 'all',
   scanTimeoutMs: 180000,
+  bgRefreshIntervalMs: 15 * 60 * 1000,
+  bgRefreshStartupDelayMs: 30 * 1000,
   enabled: true,
 };
 
@@ -232,10 +234,22 @@ export function apply(ctx, config = {}) {
         if (req.method === 'POST') {
           try {
             const body = await readBodyJson(req);
-            const scope = store.setScope({
-              mode: body?.mode || 'custom',
-              enabledClients: body?.enabledClients,
-            });
+            const hasAuto = typeof body?.autoRefresh === 'boolean';
+            const hasPolicy = body?.autoRefreshPolicy !== undefined;
+            const onlyRefreshPatch = (hasAuto || hasPolicy) && body?.mode === undefined && body?.enabledClients === undefined;
+            const refreshPatch = {
+              ...(hasAuto ? { autoRefresh: body.autoRefresh } : {}),
+              ...(hasPolicy ? { autoRefreshPolicy: body.autoRefreshPolicy } : {}),
+            };
+            const scope = store.setScope(
+              onlyRefreshPatch
+                ? refreshPatch
+                : {
+                    mode: body?.mode || 'custom',
+                    enabledClients: body?.enabledClients,
+                    ...refreshPatch,
+                  },
+            );
             let allClients = [];
             try { allClients = [...new Set(clientsForBin(bin).split(',').filter(Boolean).map(canonicalClient))]; } catch { /* ignore */ }
             sendJson(res, 200, {
@@ -347,6 +361,13 @@ export function apply(ctx, config = {}) {
       },
     }));
   } else log.warn?.('webServer service unavailable; API routes not registered');
+
+  if (webServer && cfg.bgRefreshIntervalMs > 0) {
+    store.startBackgroundScheduler({
+      intervalMs: cfg.bgRefreshIntervalMs,
+      startupDelayMs: cfg.bgRefreshStartupDelayMs,
+    });
+  }
 
   const cleanup = () => {
     for (const d of disposers) { try { d?.(); } catch { /* ignore */ } }

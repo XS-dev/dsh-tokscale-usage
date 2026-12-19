@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildArgs, resolveTokscaleBin } from '../lib/tokscale.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { buildArgs, resolveTokscaleBin, prepareCodexWindowEnv, prepareAntigravityWindowHome } from '../lib/tokscale.mjs';
+import { loadCodexTasks } from '../lib/tasks.mjs';
 import { metrics, deriveDaily, deriveTodayHourly, todayDateLocal } from '../lib/store.mjs';
 import { formatSummary, fmtInt, fmtPct } from '../lib/views.mjs';
 
@@ -128,4 +132,124 @@ test('fmtInt / fmtPct', () => {
   assert.equal(fmtInt(1500), '1.5K');
   assert.equal(fmtInt(2_500_000), '2.50M');
   assert.equal(fmtPct(0.879), '87.9%');
+});
+
+test('prepareCodexWindowEnv: stages resumed old-folder Codex threads by mtime and skips untouched archives', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-win-test-'));
+  try {
+    const codexHome = path.join(tmpRoot, '.codex');
+    const oldDir = path.join(codexHome, 'sessions', '2026', '06', '09');
+    const decDir = path.join(codexHome, 'sessions', '2026', '12', '05');
+    const archDir = path.join(codexHome, 'archived_sessions');
+    fs.mkdirSync(oldDir, { recursive: true });
+    fs.mkdirSync(decDir, { recursive: true });
+    fs.mkdirSync(archDir, { recursive: true });
+
+    // Create >25 archived files (stale mtime) to trigger bounded windowing
+    const oldTime = new Date('2026-06-09T12:00:00Z');
+    const dec05Time = new Date('2026-12-05T12:00:00Z');
+    const dec11Time = new Date('2026-12-11T14:00:00Z');
+    for (let i = 0; i < 28; i++) {
+      const af = path.join(archDir, `rollout-2026-06-01T00-00-00-${i}.jsonl`);
+      fs.writeFileSync(af, '{}\n');
+      fs.utimesSync(af, oldTime, oldTime);
+    }
+
+    const resumedFile = path.join(oldDir, 'rollout-2026-06-09T17-27-36-resumed.jsonl');
+    const untouchedOld = path.join(oldDir, 'rollout-2026-06-09T10-00-00-old.jsonl');
+    const dec05File = path.join(decDir, 'rollout-2026-12-05T18-00-00-prev.jsonl');
+    fs.writeFileSync(resumedFile, '{"type":"session_meta"}\n');
+    fs.writeFileSync(untouchedOld, '{"type":"session_meta"}\n');
+    fs.writeFileSync(dec05File, '{"type":"session_meta"}\n');
+    fs.utimesSync(resumedFile, dec11Time, dec11Time);
+    fs.utimesSync(untouchedOld, oldTime, oldTime);
+    fs.utimesSync(dec05File, dec05Time, dec05Time);
+
+    const env = prepareCodexWindowEnv({ client: 'codex', since: '2026-12-11', until: '2026-12-11', home: tmpRoot });
+    assert.ok(env && env.CODEX_HOME, 'expected bounded CODEX_HOME window');
+    assert.equal(fs.existsSync(path.join(env.CODEX_HOME, 'sessions', '2026', '06', '09', 'rollout-2026-06-09T17-27-36-resumed.jsonl')), true);
+    assert.equal(fs.existsSync(path.join(env.CODEX_HOME, 'sessions', '2026', '06', '09', 'rollout-2026-06-09T10-00-00-old.jsonl')), false);
+    assert.equal(fs.existsSync(path.join(env.CODEX_HOME, 'sessions', '2026', '12', '05', 'rollout-2026-12-05T18-00-00-prev.jsonl')), false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('prepareAntigravityWindowHome: stages active DBs by max(db, non-empty wal) and skips 0-byte startup WAL touches', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-win-test-'));
+  try {
+    const convDir = path.join(tmpRoot, '.gemini', 'antigravity', 'conversations');
+    fs.mkdirSync(convDir, { recursive: true });
+
+    const oldTime = new Date('2026-11-15T12:00:00Z');
+    const dec18Time = new Date('2026-12-18T14:00:00Z');
+
+    // >25 historical DBs with 0-byte WAL touched on Dec 18 must NOT be pulled into Dec 18 window
+    for (let i = 0; i < 26; i++) {
+      const id = `old-zero-wal-${i}`;
+      const dbFile = path.join(convDir, `${id}.db`);
+      const walFile = path.join(convDir, `${id}.db-wal`);
+      fs.writeFileSync(dbFile, 'old-db');
+      fs.writeFileSync(walFile, '');
+      fs.utimesSync(dbFile, oldTime, oldTime);
+      fs.utimesSync(walFile, dec18Time, dec18Time);
+    }
+
+    // One old .db with non-empty Dec 18 .db-wal + .db-shm MUST be included with all companion files
+    const activeId = 'active-wal-session';
+    const actDb = path.join(convDir, `${activeId}.db`);
+    const actWal = path.join(convDir, `${activeId}.db-wal`);
+    const actShm = path.join(convDir, `${activeId}.db-shm`);
+    fs.writeFileSync(actDb, 'active-db');
+    fs.writeFileSync(actWal, 'non-empty-wal-bytes');
+    fs.writeFileSync(actShm, 'shm');
+    fs.utimesSync(actDb, oldTime, oldTime);
+    fs.utimesSync(actWal, dec18Time, dec18Time);
+    fs.utimesSync(actShm, dec18Time, dec18Time);
+
+    const stageHome = prepareAntigravityWindowHome({ client: 'antigravity-extension', since: '2026-12-18', until: '2026-12-18', home: tmpRoot });
+    assert.ok(stageHome, 'expected bounded Antigravity stageHome');
+    const stageConv = path.join(stageHome, '.gemini', 'antigravity', 'conversations');
+    assert.equal(fs.existsSync(path.join(stageConv, `${activeId}.db`)), true);
+    assert.equal(fs.existsSync(path.join(stageConv, `${activeId}.db-wal`)), true);
+    assert.equal(fs.existsSync(path.join(stageConv, `${activeId}.db-shm`)), true);
+    assert.equal(fs.existsSync(path.join(stageConv, 'old-zero-wal-0.db')), false);
+
+    // Mixed clients or range='all' must return undefined so non-AGY stores are never redirected
+    assert.equal(prepareAntigravityWindowHome({ client: 'dsh,antigravity-extension', since: '2026-12-18', until: '2026-12-18', home: tmpRoot }), undefined);
+    assert.equal(prepareAntigravityWindowHome({ client: 'antigravity-extension', range: 'all', home: tmpRoot }), undefined);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('loadCodexTasks: finds resumed old-folder threads and prefers latest tail model', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-tasks-test-'));
+  try {
+    const oldDir = path.join(tmpRoot, 'sessions', '2026', '11', '17');
+    fs.mkdirSync(oldDir, { recursive: true });
+    const rollout = path.join(oldDir, 'rollout-2026-11-17T19-36-24-01a1e94b-3b4c-71a2-a72c-9082853a2502.jsonl');
+    const lines = [
+      JSON.stringify({ timestamp: '2026-11-17T11:36:24.000Z', type: 'session_meta', payload: { id: '01a1e94b-3b4c-71a2-a72c-9082853a2502', cwd: 'D:/work/demo', model: 'gpt-6-luna' } }),
+      JSON.stringify({ timestamp: '2026-12-11T14:00:00.000Z', type: 'turn_context', payload: { model: 'gpt-6.2-astra' } }),
+      JSON.stringify({ timestamp: '2026-12-11T14:05:37.222Z', type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 232436, cached_input_tokens: 232192, cache_write_input_tokens: 0, output_tokens: 349, reasoning_output_tokens: 308, total_tokens: 232785 } } } }),
+    ];
+    fs.writeFileSync(rollout, lines.join('\n') + '\n');
+    // Stale session_index.jsonl (frozen at 2026-12-04) must not clobber fresh 2026-12-11 rollout activity
+    fs.writeFileSync(
+      path.join(tmpRoot, 'session_index.jsonl'),
+      JSON.stringify({ id: '01a1e94b-3b4c-71a2-a72c-9082853a2502', thread_name: 'Astra-前仿3', updated_at: '2026-12-04T12:00:00.000Z' }) + '\n',
+    );
+    const dec11Time = new Date('2026-12-11T14:05:37Z');
+    fs.utimesSync(rollout, dec11Time, dec11Time);
+
+    const tasks = await loadCodexTasks({ codexHome: tmpRoot, sinceDate: '2026-12-11', untilDate: '2026-12-11' });
+    assert.equal(tasks.length, 1);
+    assert.equal(tasks[0].id, '01a1e94b-3b4c-71a2-a72c-9082853a2502');
+    assert.equal(tasks[0].title, 'Astra-前仿3');
+    assert.equal(tasks[0].model, 'gpt-6.2-astra');
+    assert.equal(tasks[0].totalTokens, 232785);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
