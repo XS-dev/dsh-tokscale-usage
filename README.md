@@ -2,9 +2,38 @@
 
 English | [中文](README.zh.md)
 
-Local multi-agent token usage and telemetry dashboard for DeepSeek Harness (DSH), backed by [@tokscale/cli](https://github.com/junhoyeo/tokscale) and local `dsh-context` / Codex session metadata.
+Local multi-agent token usage and telemetry dashboard for DeepSeek Harness (DSH), powered by a **built-in persistent SQLite incremental indexer** (`node:sqlite`, zero external CLI spawns for 21 major harnesses) with a built-in model pricing table and automatic fallback to [@tokscale/cli](https://github.com/junhoyeo/tokscale) for 35+ long-tail clients.
 
-`@tokscale/cli` is declared as a direct package dependency with prebuilt platform binaries (`win32`, `darwin`, `linux` on `x64` and `arm64`, without `postinstall` build scripts). Installing this plugin automatically provides the `tokscale` binary without requiring global CLI installation or `PATH` configuration.
+`@tokscale/cli` is declared as a direct package dependency with prebuilt platform binaries (`win32`, `darwin`, `linux` on `x64` and `arm64`, without `postinstall` build scripts). Installing this plugin automatically provides fallback support for long-tail clients without requiring global CLI installation or `PATH` configuration.
+
+## Supported Harnesses & Engine Matrix
+
+| Harness | ID | Engine | Local Storage | Mode |
+|---|---|---|---|---|
+| **DeepSeek Harness** | `dsh` | **Native (SQLite)** | `~/.dsh/storages/dsh-context/overview-cache.{v3,v1}` | Mtime-cached JSON snapshot |
+| **OpenAI Codex** | `codex` | **Native (SQLite)** | `~/.codex/sessions/YYYY/MM/DD/*.jsonl` | Incremental byte-offset delta + binary seek |
+| **Antigravity** | `antigravity` | **Native (SQLite)** | `~/.gemini/antigravity/{conversation_summaries.db,brain/*/logs/transcript.jsonl}` | Incremental byte-offset + oversized-line regex |
+| **Claude Code** | `claude` | **Native (SQLite)** | `~/.claude/projects/**/*.jsonl` | Incremental byte-offset + `message.id` dedupe |
+| **Gemini CLI** | `gemini` | **Native (SQLite)** | `~/.gemini/tmp/*/chats/*.json` | Mtime-cached JSON snapshot |
+| **OpenCode** | `opencode` | **Native (SQLite)** | `opencode*.db` / `storage/message/**/*.json` | Read-only SQLite + JSON snapshot |
+| **Cline** | `cline` | **Native (SQLite)** | `Code/globalStorage/saoudrizwan.claude-dev/tasks/*/ui_messages.json` | Mtime-cached JSON snapshot |
+| **Roo Code** | `roocode` | **Native (SQLite)** | `Code/globalStorage/rooveterinaryinc.roo-cline/tasks/*/ui_messages.json` | Mtime-cached JSON snapshot |
+| **Kilo Code** | `kilocode` | **Native (SQLite)** | `Code/globalStorage/kilocode.kilo-code/tasks/*/ui_messages.json` | Mtime-cached JSON snapshot |
+| **Qwen Code CLI** | `qwen` | **Native (SQLite)** | `~/.qwen/{tmp/*/chats/*.json,projects/**/*.jsonl}` | Snapshot + incremental JSONL |
+| **Pi Agent** | `pi` | **Native (SQLite)** | `~/.pi/agent/sessions/**/*.jsonl` | Incremental byte-offset JSONL |
+| **Oh My Pi** | `omp` | **Native (SQLite)** | `~/.omp/agent/sessions/**/*.jsonl` | Incremental byte-offset JSONL |
+| **GitHub Copilot** | `copilot` | **Native (SQLite)** | `~/.copilot/{session-store.db,otel/*.jsonl}` | Read-only SQLite + incremental OTEL JSONL |
+| **Factory Droid** | `droid` | **Native (SQLite)** | `~/.factory/sessions/**/*.settings.json` | Mtime-cached JSON snapshot |
+| **Kimi CLI / Kimi Code** | `kimi` | **Native (SQLite)** | `~/.kimi/sessions/*/*/wire.jsonl` / `~/.kimi-code/sessions/*/*/agents/*/wire.jsonl` | Incremental byte-offset JSONL |
+| **OpenClaw** | `openclaw` | **Native (SQLite)** | `~/.openclaw/agents/*/{agent/openclaw-agent.sqlite,sessions/*.jsonl}` | SQLite (with zstd) + JSONL dedupe |
+| **Kilo CLI** | `kilo` | **Native (SQLite)** | `kilo*.db` | Read-only SQLite (OpenCode schema) |
+| **Block Goose** | `goose` | **Native (SQLite)** | `sessions.db` | Read-only SQLite (`usage_ledger` + remainder) |
+| **Cursor IDE (cache)** | `cursor` | **Native (SQLite)** | `~/.config/tokscale/cursor-cache/usage*.{json,csv}` | Read-only `tokscale`-synced cache (JSON > CSV) |
+| **Amp / Sourcegraph** | `amp` | **Native (SQLite)** | `~/.config/tokscale/amp-cache/threads/*.json` / `~/.local/share/amp/threads/*.json` | Read-only `tokscale`-synced / legacy thread JSON |
+| **LM Studio** | `lmstudio` | **Native (SQLite)** | `~/.lmstudio/server-logs/**/*.log` | Incremental chunked server log parser |
+| **35+ other clients** | `trae`, `zed`, `kiro`, `warp`, ... | `@tokscale/cli` fallback | Managed by `tokscale` | On-demand CLI subprocess |
+
+> Native harnesses persist byte-offset cursors and unified hourly aggregations in `$DSH_HOME/tokscale-usage/index-v1.sqlite` (WAL mode), keeping KPI totals, trends, 24h intraday curves, calendars, and workspace attribution reconciled from one source. Cost estimates use the built-in 2026 pricing table (`lib/pricing.mjs`, including `-free` / `:free` zero-cost handling), automatically fall back to local `tokscale/cache/pricing-{openrouter,litellm}.json` caches when present, and honor custom user overrides in `$DSH_HOME/tokscale-usage/pricing-overrides.json`; models without known pricing report `$0`.
 
 ## Install
 
@@ -12,7 +41,7 @@ Local multi-agent token usage and telemetry dashboard for DeepSeek Harness (DSH)
 - **From CLI (`dsh web` or custom profile):**
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.2.0/dsh-tokscale-usage-1.2.0.tgz
+dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.3.0/dsh-tokscale-usage-1.3.0.tgz
 ```
 
 ## Features
@@ -39,6 +68,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for local DSH symlink setup, architecture
 
 ```sh
 npm test
+```
+
+### Optional Rust Parallel Cold-Scanner
+
+If `rustc` / `cargo` is installed locally, you can build the optional zero-dependency multi-threaded Codex cold-scanner binary for faster initial full scans (no `postinstall` script; automatically falls back to pure Node.js when not built):
+
+```sh
+npm run build:native
 ```
 
 ## License

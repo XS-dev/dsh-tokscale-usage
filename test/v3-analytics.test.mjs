@@ -1015,4 +1015,161 @@ test('POST /tokscale-usage/sources supports partial autoRefresh and autoRefreshP
   assert.match(badRes.body.error, /invalid autoRefreshPolicy/);
 });
 
+test('midnight rollover and policy stale TTL do not falsely pause periodDelta on recent scans', async t => {
+  makeHome();
+  const today = todayDateLocal();
+  const yest = shiftDateLocal(today, -1);
+  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, { runView: async () => ({ data: { entries: [] } }) });
+  t.after(() => store.dispose());
+  store.setScope({ mode: 'custom', enabledClients: ['dsh'], autoRefreshPolicy: 'balanced' });
+  const day = (date, tok) => ({ date, intensity: 2, clients: [{ client: 'dsh', modelId: 'm1', tokens: { input: tok }, cost: 0.5, messages: 1 }] });
+  store._base.graph60d = {
+    contributions: [
+      day(shiftDateLocal(today, -8), 100),
+      day(shiftDateLocal(today, -2), 150),
+      day(yest, 200),
+      day(today, 50),
+    ],
+  };
+  store._base.graph60dAt = Date.now();
+
+  // Case 1: 5m ago pre-midnight scan (through=yesterday)
+  store._base.clientScan = { dsh: { okAt: Date.now() - 5 * 60 * 1000, through: yest, error: null } };
+  const weekPayload = await store.buildRichDashboardPayload({ client: 'all', model: 'all', range: 'week' });
+  assert.equal(weekPayload.meta.completeness.complete, true, 'recent pre-midnight scan keeps multi-day completeness');
+  assert.equal(weekPayload.meta.stale, true, 'still marks stale so background refresh triggers');
+  assert.equal(weekPayload.periodDelta.unavailable, undefined, 'periodDelta remains available on multi-day view');
+
+  const yestPayload = await store.buildRichDashboardPayload({ client: 'all', model: 'all', range: 'yesterday' });
+  assert.equal(yestPayload.meta.completeness.complete, true);
+  assert.equal(yestPayload.meta.stale, false, 'historical completed day is not stale');
+
+  // Exact today before midnight-rollover scan still protects against fake -100% delta
+  const todayRollover = await store.buildRichDashboardPayload({ client: 'all', model: 'all', range: 'today' });
+  assert.equal(todayRollover.meta.completeness.complete, false);
+  assert.equal(todayRollover.periodDelta.unavailable, 'scan-incomplete');
+
+  // Case 2: 12m ago scan with through=today under balanced (15m bgMs -> 30m TTL) is NOT stale!
+  store._base.clientScan = { dsh: { okAt: Date.now() - 12 * 60 * 1000, through: today, error: null } };
+  store._richCache.clear();
+  const todayFresh = await store.buildRichDashboardPayload({ client: 'all', model: 'all', range: 'today' });
+  assert.equal(todayFresh.meta.completeness.complete, true, '12m-old scan is fresh under balanced policy TTL');
+  assert.equal(todayFresh.meta.stale, false);
+  assert.equal(todayFresh.periodDelta.unavailable, undefined);
+});
+
+test('Codex streaming delta parser isolates multi-day totals, dedupes heartbeats, and distributes true hourly buckets', async () => {
+  const home = makeHome();
+  const today = todayDateLocal();
+  const yest = shiftDateLocal(today, -1);
+  const [yy, ym, yd] = yest.split('-');
+  const dir = path.join(home, '.codex', 'sessions', yy, ym, yd);
+  fs.mkdirSync(dir, { recursive: true });
+  const sid = '01a1beef-1111-2222-3333-444455556666';
+  const y22 = new Date(`${yest}T22:00:00`).toISOString();
+  const t09 = new Date(`${today}T09:15:00`).toISOString();
+  const t14 = new Date(`${today}T14:20:00`).toISOString();
+  const t14dup = new Date(`${today}T14:21:00`).toISOString();
+  const t23 = new Date(`${today}T23:50:00`).toISOString();
+
+  const ev = (ts, totalIn, totalOut, totalCache, totalReas = 0) => JSON.stringify({
+    timestamp: ts,
+    type: 'event_msg',
+    payload: {
+      type: 'token_count',
+      info: {
+        total_token_usage: {
+          input_tokens: totalIn + totalCache,
+          cached_input_tokens: totalCache,
+          cache_write_input_tokens: 0,
+          output_tokens: totalOut + totalReas,
+          reasoning_output_tokens: totalReas,
+          total_tokens: totalIn + totalCache + totalOut + totalReas,
+        },
+      },
+    },
+  });
+
+  const lines = [
+    JSON.stringify({ timestamp: y22, type: 'session_meta', payload: { id: sid, cwd: 'D:/work/Alpha', model: 'gpt-6.2-astra' } }),
+    // Yesterday cumulative baseline = 500,000,000
+    ev(y22, 1_000_000, 100_000, 498_900_000, 0),
+    // Today 09:00 delta = +100,000 (90k cache, 9k in, 1k out)
+    ev(t09, 1_009_000, 101_000, 498_990_000, 0),
+    // Today 14:00 delta = +200,000 (180k cache, 18k in, 2k out)
+    ev(t14, 1_027_000, 103_000, 499_170_000, 0),
+    // Duplicate heartbeat at 14:21 (same total_token_usage -> must be skipped!)
+    ev(t14dup, 1_027_000, 103_000, 499_170_000, 0),
+    // Today 23:00 delta = +50,000 (45k cache, 4k in, 1k out)
+    ev(t23, 1_031_000, 104_000, 499_215_000, 0),
+  ];
+  fs.writeFileSync(path.join(dir, `rollout-${yest}T22-00-00-${sid}.jsonl`), lines.join('\n') + '\n');
+
+  const res = await collectTaskUsage({ client: 'codex', sinceDate: today, untilDate: today, home });
+  assert.equal(res.tasks.length, 1);
+  assert.equal(res.tasks[0].totalTokens, 350_000, 'excludes yesterday 500M baseline');
+  assert.equal(res.taskWorkspaces[0].totalTokens, 350_000, 'workspace reflects only today delta');
+
+  const hourly24 = deriveHourlyWindow(mergeHourlySupplement({ entries: [] }, res.intradayHourly), { sinceDate: today, untilDate: today, pad24: true });
+  assert.equal(hourly24.find(h => h.hour === '09:00').totalTokens, 100_000);
+  assert.equal(hourly24.find(h => h.hour === '14:00').totalTokens, 200_000);
+  assert.equal(hourly24.find(h => h.hour === '23:00').totalTokens, 50_000);
+  assert.equal(hourly24.find(h => h.hour === '22:00').totalTokens, 0, 'yesterday 22:00 excluded from today hourly');
+});
+
+test('Antigravity native full-transcript parser works without agySessions, preserves >256KB early hours, and isolates dates', async () => {
+  const home = makeHome();
+  const today = todayDateLocal();
+  const yest = shiftDateLocal(today, -1);
+  const agyDir = path.join(home, '.gemini', 'antigravity');
+  const logDir = path.join(agyDir, 'brain', 'agy-native-1', '.system_generated', 'logs');
+  fs.mkdirSync(logDir, { recursive: true });
+
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(path.join(agyDir, 'conversation_summaries.db'));
+  db.exec(`
+    CREATE TABLE conversation_summaries (
+      conversation_id TEXT PRIMARY KEY,
+      title TEXT,
+      preview TEXT,
+      step_count INTEGER,
+      last_modified_time TEXT,
+      workspace_uris TEXT,
+      parent_conversation_id TEXT,
+      nesting_depth INTEGER,
+      agent_name TEXT
+    );
+  `);
+  const wsUri = process.platform === 'win32' ? 'file:///d%3A/MODXS/CODING/NativeProj' : 'file:///workspace/NativeProj';
+  const t22Ms = new Date(`${today}T22:10:00`).getTime();
+  db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    'agy-native-1', 'Long Native Session', '', 12, new Date(t22Ms).toISOString(), JSON.stringify([wsUri]), null, 0, '',
+  );
+  db.close();
+
+  const y20Ms = new Date(`${yest}T20:00:00`).getTime();
+  const t08Ms = new Date(`${today}T08:05:00`).getTime();
+  const bigPad = 'P'.repeat(280_000); // > 256KB tail truncation threshold!
+  const steps = [
+    { step_index: 1, type: 'PLANNER_RESPONSE', created_at: new Date(y20Ms).toISOString(), model: 'gemini-4-neon-high', input_tokens: 1000, cache_read_tokens: 9000, output_tokens: 500 },
+    { step_index: 2, type: 'PLANNER_RESPONSE', created_at: new Date(t08Ms).toISOString(), model: 'gemini-4-neon-high', input_tokens: 2000, cache_read_tokens: 18000, output_tokens: 400 },
+    { step_index: 3, type: 'GENERIC', created_at: new Date(t08Ms + 5000).toISOString(), content: bigPad },
+    { step_index: 4, type: 'PLANNER_RESPONSE', created_at: new Date(t22Ms).toISOString(), model: 'gemini-4-neon-high', input_tokens: 3000, cache_read_tokens: 27000, output_tokens: 600 },
+  ];
+  fs.writeFileSync(path.join(logDir, 'transcript.jsonl'), steps.map(s => JSON.stringify(s)).join('\n') + '\n');
+
+  // agySessions intentionally null -> proves zero dependency on tokscale session CLI
+  const res = await collectTaskUsage({ client: 'antigravity', sinceDate: today, untilDate: today, agySessions: null, home });
+  assert.equal(res.tasks.length, 1);
+  assert.equal(res.tasks[0].id, 'agy-native-1');
+  assert.equal(res.tasks[0].workspaceLabel, 'NativeProj');
+  assert.equal(res.tasks[0].totalTokens, 51_000, 'sums only today 08:00 (20.4k) + 22:00 (30.6k), excluding yesterday 10.5k');
+  assert.equal(res.taskWorkspaces[0].totalTokens, 51_000);
+
+  const hourly24 = deriveHourlyWindow(mergeHourlySupplement({ entries: [] }, res.intradayHourly), { sinceDate: today, untilDate: today, pad24: true });
+  assert.equal(hourly24.find(h => h.hour === '08:00').totalTokens, 20_400, 'early 08:00 step preserved past >256KB tool output');
+  assert.equal(hourly24.find(h => h.hour === '22:00').totalTokens, 30_600);
+  assert.equal(hourly24.find(h => h.hour === '20:00').totalTokens, 0, 'yesterday 20:00 excluded from today');
+});
+
 

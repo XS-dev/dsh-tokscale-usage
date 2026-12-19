@@ -28,5 +28,7 @@ jobs:
           node --check lib/views.mjs
           node --check lib/sources.mjs
           node --check lib/tui-cache.mjs
+          node --check lib/pricing.mjs
+          node --check lib/native-indexer.mjs
       - name: Unit tests
         run: npm test
