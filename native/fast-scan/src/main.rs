@@ -610,13 +610,99 @@ impl Usage {
     }
 }
 
+fn find_last_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() || needle.len() > haystack.len() {
+        return None;
+    }
+    let last_start = haystack.len() - needle.len();
+    let mut i = last_start + 1;
+    while i > 0 {
+        i -= 1;
+        if haystack[i] == needle[0] && &haystack[i..i + needle.len()] == needle {
+            return Some(i);
+        }
+    }
+    None
+}
+
+fn find_last_turn_context_model_before(file: &mut File, start_offset: u64) -> Option<String> {
+    if start_offset == 0 {
+        return None;
+    }
+    let block_bytes = 262_144u64;
+    let mut end = start_offset;
+    let mut buf = vec![0u8; std::cmp::min(block_bytes, start_offset) as usize];
+    for _ in 0..4 {
+        if end == 0 {
+            break;
+        }
+        let begin = end.saturating_sub(block_bytes);
+        let len = (end - begin) as usize;
+        if file.seek(SeekFrom::Start(begin)).is_err() {
+            break;
+        }
+        let Ok(n) = file.read(&mut buf[..len]) else {
+            break;
+        };
+        if n == 0 {
+            break;
+        }
+        let chunk = &buf[..n];
+        if let Some(idx) = find_last_bytes(chunk, NEEDLE_TURN_CONTEXT) {
+            let line_start = chunk[..idx]
+                .iter()
+                .rposition(|&b| b == b'\n')
+                .map(|p| p + 1)
+                .unwrap_or(0);
+            let line_end = chunk[idx..]
+                .iter()
+                .position(|&b| b == b'\n')
+                .map(|p| idx + p)
+                .unwrap_or(n);
+            let line = String::from_utf8_lossy(&chunk[line_start..line_end]);
+            let trimmed = line.trim();
+            if let Ok(obj) = parse_json(trimmed) {
+                if obj.get("type").and_then(Json::as_str) == Some("turn_context") {
+                    if let Some(payload) = obj.get("payload") {
+                        let m = payload
+                            .get("model")
+                            .and_then(Json::as_str)
+                            .or_else(|| payload.get("model_name").and_then(Json::as_str));
+                        if let Some(ms) = m {
+                            let ms = ms.trim();
+                            if !ms.is_empty() {
+                                return Some(ms.to_string());
+                            }
+                        }
+                    }
+                }
+            } else if let Some(m) =
+                pick_str_loose(trimmed, "model").or_else(|| pick_str_loose(trimmed, "model_name"))
+            {
+                let ms = m.trim();
+                if !ms.is_empty() {
+                    return Some(ms.to_string());
+                }
+            }
+        }
+        end = if begin > 0 {
+            std::cmp::min(end.saturating_sub(1), begin + 64)
+        } else {
+            0
+        };
+    }
+    None
+}
+
 #[derive(Debug, Clone)]
 struct CodexState {
     session_id: String,
     cwd: String,
     model: String,
     prev_total: Option<Usage>,
+    forked: bool,
     full_scanned: bool,
+    scanned_since_ms: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -750,7 +836,7 @@ fn process_line(
         return;
     };
 
-    let delta = if let Some(total_json) = info.get("total_token_usage") {
+    let delta = if let Some(total_json) = info.get("total_token_usage").filter(|v| matches!(v, Json::Obj(_))) {
         let cur_total = Usage::from_json(total_json);
         let d = if let Some(prev) = state.prev_total {
             if cur_total.same(&prev) {
@@ -770,32 +856,30 @@ fn process_line(
                     reasoning,
                     total_tokens: input + output + cache_read + cache_write + reasoning,
                 }
-            } else if let Some(last_json) = info.get("last_token_usage") {
+            } else if let Some(last_json) = info.get("last_token_usage").filter(|v| matches!(v, Json::Obj(_))) {
                 Usage::from_json(last_json)
-            } else {
-                cur_total
-            }
-        } else {
-            let last_norm = info.get("last_token_usage").map(Usage::from_json);
-            if let Some(ln) = last_norm {
-                if ln.total_tokens > 0 {
-                    ln
-                } else if start_offset == 0 {
-                    cur_total
-                } else {
-                    state.prev_total = Some(cur_total);
-                    return;
-                }
-            } else if start_offset == 0 {
+            } else if cur_total.total_tokens < prev.total_tokens && !state.forked {
                 cur_total
             } else {
                 state.prev_total = Some(cur_total);
                 return;
             }
+        } else if let Some(last_json) = info.get("last_token_usage").filter(|v| matches!(v, Json::Obj(_))) {
+            let ln = Usage::from_json(last_json);
+            state.prev_total = Some(cur_total);
+            if ln.total_tokens == 0 {
+                return;
+            }
+            ln
+        } else if start_offset == 0 && !state.forked {
+            cur_total
+        } else {
+            state.prev_total = Some(cur_total);
+            return;
         };
         state.prev_total = Some(cur_total);
         d
-    } else if let Some(last_json) = info.get("last_token_usage") {
+    } else if let Some(last_json) = info.get("last_token_usage").filter(|v| matches!(v, Json::Obj(_))) {
         Usage::from_json(last_json)
     } else {
         return;
@@ -852,13 +936,13 @@ fn process_job(job: &Job) -> JobResult {
     let file_size = file.metadata().map(|m| m.len()).unwrap_or(job.size);
 
     if !job.can_resume && state.cwd.is_empty() && file_size > 0 {
-        let h_len = std::cmp::min(65_536u64, file_size) as usize;
+        let h_len = std::cmp::min(131_072u64, file_size) as usize;
         let mut h_buf = vec![0u8; h_len];
         if let Ok(n) = file.read(&mut h_buf) {
             if n > 0 {
-                let first_end = h_buf[..n].iter().position(|&b| b == b'\n').unwrap_or(n);
-                let first_line = String::from_utf8_lossy(&h_buf[..first_end]);
-                let first_line = first_line.trim_end_matches('\r');
+                let head_text = String::from_utf8_lossy(&h_buf[..n]);
+                let mut lines = head_text.split('\n');
+                let first_line = lines.next().unwrap_or("").trim_end_matches('\r');
                 if let Ok(obj) = parse_json(first_line) {
                     if let Some(payload) = obj.get("payload") {
                         if let Some(id) = payload.get("id").and_then(Json::as_str) {
@@ -876,6 +960,11 @@ fn process_job(job: &Job) -> JobResult {
                                 state.model = m.to_string();
                             }
                         }
+                        if let Some(fid) = payload.get("forked_from_id").and_then(Json::as_str) {
+                            if !fid.is_empty() {
+                                state.forked = true;
+                            }
+                        }
                     }
                 } else {
                     if let Some(id) = pick_str_loose(first_line, "id") {
@@ -886,6 +975,40 @@ fn process_job(job: &Job) -> JobResult {
                     if let Some(cwd) = pick_str_loose(first_line, "cwd") {
                         if !cwd.is_empty() {
                             state.cwd = norm_workspace(&cwd);
+                        }
+                    }
+                    if first_line.contains("\"forked_from_id\"") {
+                        state.forked = true;
+                    }
+                }
+                if state.model == "codex" || state.model.is_empty() {
+                    for hl in lines {
+                        let hl = hl.trim_end_matches('\r');
+                        if !hl.contains("\"turn_context\"") {
+                            continue;
+                        }
+                        if let Ok(tc) = parse_json(hl) {
+                            if let Some(payload) = tc.get("payload") {
+                                let m = payload
+                                    .get("model")
+                                    .and_then(Json::as_str)
+                                    .or_else(|| payload.get("model_name").and_then(Json::as_str));
+                                if let Some(ms) = m {
+                                    let ms = ms.trim();
+                                    if !ms.is_empty() {
+                                        state.model = ms.to_string();
+                                        break;
+                                    }
+                                }
+                            }
+                        } else if let Some(m) =
+                            pick_str_loose(hl, "model").or_else(|| pick_str_loose(hl, "model_name"))
+                        {
+                            let ms = m.trim();
+                            if !ms.is_empty() {
+                                state.model = ms.to_string();
+                                break;
+                            }
                         }
                     }
                 }
@@ -902,6 +1025,13 @@ fn process_job(job: &Job) -> JobResult {
     };
     if start_offset == 0 {
         state.full_scanned = true;
+        state.scanned_since_ms = 0;
+    } else if !job.can_resume {
+        state.full_scanned = false;
+        state.scanned_since_ms = job.since_ms;
+        if let Some(prev_model) = find_last_turn_context_model_before(&mut file, start_offset) {
+            state.model = prev_model;
+        }
     }
 
     let mut pos = start_offset;
@@ -1032,10 +1162,18 @@ fn parse_jobs(input: &str) -> Result<Vec<Job>, String> {
             prev_total: st_obj
                 .and_then(|s| s.get("prevTotal"))
                 .and_then(Usage::from_state_json),
+            forked: st_obj
+                .and_then(|s| s.get("forked"))
+                .and_then(Json::as_bool)
+                .unwrap_or(false),
             full_scanned: st_obj
                 .and_then(|s| s.get("fullScanned"))
                 .and_then(Json::as_bool)
                 .unwrap_or(false),
+            scanned_since_ms: st_obj
+                .and_then(|s| s.get("scannedSinceMs"))
+                .and_then(Json::as_i64)
+                .unwrap_or(0),
         };
         jobs.push(Job {
             file_path,
@@ -1067,8 +1205,10 @@ fn serialize_results(results: &[JobResult]) -> String {
         out.push_str(",\"model\":");
         push_json_str(&mut out, &r.state.model);
         out.push_str(&format!(
-            ",\"fullScanned\":{},\"prevTotal\":",
-            if r.state.full_scanned { "true" } else { "false" }
+            ",\"forked\":{},\"fullScanned\":{},\"scannedSinceMs\":{},\"prevTotal\":",
+            if r.state.forked { "true" } else { "false" },
+            if r.state.full_scanned { "true" } else { "false" },
+            r.state.scanned_since_ms
         ));
         if let Some(pt) = r.state.prev_total {
             out.push_str(&format!(

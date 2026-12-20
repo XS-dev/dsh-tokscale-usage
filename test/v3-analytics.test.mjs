@@ -240,10 +240,10 @@ test('collectTaskUsage reads DSH overview-cache and Codex recent JSONL within da
 });
 
 test('progressive refresh runs fast clients first, then heavy clients, and builds sliceable rich dashboard payload', async t => {
-  makeHome();
+  const home = makeHome();
   const today = todayDateLocal();
   const order = [];
-  const store = new Store({ client: 'all', tokscaleBin: process.execPath }, quiet, {
+  const store = new Store({ client: 'all', home, tokscaleBin: process.execPath }, quiet, {
     runView: async ({ sub, client }) => {
       order.push(`${sub || 'models'}:${client}`);
       if (sub === 'graph') {

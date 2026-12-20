@@ -7,7 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { normalizeModelKey, lookupModelPricing, estimateModelCost, resetPricingCache } from '../lib/pricing.mjs';
 import { NativeIndexer, NATIVE_HARNESSES, NATIVE_HARNESS_INFO, resolveFastScanBin } from '../lib/native-indexer.mjs';
 import { Store, todayDateLocal } from '../lib/store.mjs';
-import { loadDshTasks } from '../lib/tasks.mjs';
+import { loadDshTasks, loadCodexTasks, canonAntigravityModel } from '../lib/tasks.mjs';
+import { shiftDateLocal } from '../lib/store.mjs';
 
 const workRoot = fileURLToPath(new URL('./.work/native-indexer/', import.meta.url));
 fs.mkdirSync(workRoot, { recursive: true });
@@ -490,6 +491,212 @@ test('Rust parallel scanner matches pure-JS Codex parser identically across cold
   assert.deepEqual(idxRust2.queryGraph({ sinceDate: today, untilDate: today }), idxJs2.queryGraph({ sinceDate: today, untilDate: today }));
   assert.deepEqual(idxRust2.queryHourly({ sinceDate: today, untilDate: today }), idxJs2.queryHourly({ sinceDate: today, untilDate: today }));
   assert.deepEqual(idxRust2.queryWorkspaces({ sinceDate: today, untilDate: today }), idxJs2.queryWorkspaces({ sinceDate: today, untilDate: today }));
+});
+
+test('forked Codex rollout with last_token_usage=0 does not dump parent cumulative total onto gpt-6-luna', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const today = todayDateLocal();
+  const [yy, mm, dd] = today.split('-');
+  const ts10 = new Date(`${today}T00:33:33`).toISOString();
+  const ts11 = new Date(`${today}T00:44:57`).toISOString();
+  const ts12 = new Date(`${today}T00:46:00`).toISOString();
+
+  const codexDir = path.join(home, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(codexDir, { recursive: true });
+  const parentSid = '01a26ffe-688a-7a83-bd3f-3ea83ab7e0af';
+  const forkSid = '01a28f26-ca61-7a92-aa96-8e0633bd3a71';
+  const forkFile = path.join(codexDir, `rollout-${today}T00-33-33-${parentSid}_${forkSid}.jsonl`);
+  fs.writeFileSync(forkFile, [
+    JSON.stringify({ timestamp: ts10, type: 'session_meta', payload: { id: parentSid, forked_from_id: '01a240e3-c37c-77f3-8e06-8463466ed2ae', cwd: 'D:\\work\\ForkProj' } }),
+    JSON.stringify({ timestamp: ts11, type: 'turn_context', payload: { model: 'gpt-6-luna' } }),
+    // Inherited parent cumulative total with zero last_token_usage must only seed baseline!
+    JSON.stringify({
+      timestamp: ts11,
+      type: 'event_msg',
+      payload: {
+        type: 'token_count',
+        info: {
+          total_token_usage: { input_tokens: 716_591_040, cached_input_tokens: 709_852_049, cache_write_input_tokens: 0, output_tokens: 1_156_616, reasoning_output_tokens: 232_812, total_tokens: 717_747_656 },
+          last_token_usage: { input_tokens: 0, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0, total_tokens: 0 },
+        },
+      },
+    }),
+    // Subsequent real turn on gpt-6.3-astra (+200,000 delta)
+    JSON.stringify({ timestamp: ts12, type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+    JSON.stringify({
+      timestamp: ts12,
+      type: 'event_msg',
+      payload: {
+        type: 'token_count',
+        info: {
+          total_token_usage: { input_tokens: 716_781_040, cached_input_tokens: 710_002_049, cache_write_input_tokens: 0, output_tokens: 1_166_616, reasoning_output_tokens: 232_812, total_tokens: 717_947_656 },
+          last_token_usage: { input_tokens: 190_000, cached_input_tokens: 150_000, cache_write_input_tokens: 0, output_tokens: 10_000, reasoning_output_tokens: 0, total_tokens: 200_000 },
+        },
+      },
+    }),
+  ].join('\n') + '\n');
+
+  const checkIndexer = async useRustScanner => {
+    const dir = path.join(cacheDir, useRustScanner ? 'fork-rust' : 'fork-js');
+    fs.mkdirSync(dir, { recursive: true });
+    const idx = new NativeIndexer({ dir, home, log: quiet, useRustScanner });
+    t.after(() => idx.dispose());
+    await idx.sync({ clients: ['codex'], sinceDate: today, untilDate: today });
+    const rows = idx.queryGraph({ clients: ['codex'], sinceDate: today, untilDate: today }).contributions[0]?.clients || [];
+    const byModel = new Map();
+    for (const r of rows) {
+      const tk = r.tokens;
+      byModel.set(r.modelId, (byModel.get(r.modelId) || 0) + tk.input + tk.output + tk.cacheRead + tk.cacheWrite + tk.reasoning);
+    }
+    assert.equal(byModel.get('gpt-6-luna') || 0, 0, `useRust=${useRustScanner}: luna must stay 0`);
+    assert.equal(byModel.get('gpt-6.3-astra'), 200_000, `useRust=${useRustScanner}: only +200k delta attributed to astra`);
+  };
+
+  await checkIndexer(false);
+  if (resolveFastScanBin()) await checkIndexer(true);
+
+  const taskRes = await loadCodexTasks({ codexHome: path.join(home, '.codex'), sinceDate: today, untilDate: today });
+  const taskList = Array.isArray(taskRes) ? taskRes : (taskRes?.tasks || []);
+  assert.equal(taskList.length, 1);
+  assert.equal(taskList[0].totalTokens, 200_000, 'loadCodexTasks must only count +200k delta');
+});
+
+test('effort suffix -xhigh canonicalizes consistently across pricing, indexer, and tasks', () => {
+  assert.equal(normalizeModelKey('gemini-4-neon-xhigh'), 'gemini-4-neon');
+  assert.equal(canonAntigravityModel('gemini-4-neon-xhigh'), 'gemini-4-neon');
+  const p = lookupModelPricing('gemini-4-neon-xhigh');
+  assert.ok(p);
+  assert.equal(p.input, 3.0);
+  assert.equal(p.output, 15.0);
+  // Keep -tiered-high intact
+  assert.equal(canonAntigravityModel('gemini-4-hydrogen-tiered-high'), 'gemini-4-hydrogen-tiered-high');
+});
+
+test('range expansion re-scans earlier days (scannedSinceMs) and recovers pre-seek Codex turn_context model', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const today = todayDateLocal();
+  const yest = shiftDateLocal(today, -1);
+  const [yy, mm, dd] = yest.split('-');
+  const tsYest = new Date(`${yest}T14:00:00`).toISOString();
+  const tsToday = new Date(`${today}T09:30:00`).toISOString();
+
+  // Build a >650 KiB Codex rollout: session_meta (no model), early turn_context (gpt-6.2-sol),
+  // yesterday token_count, >600 KiB filler lines, then today token_count with NO new turn_context.
+  const codexDir = path.join(home, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(codexDir, { recursive: true });
+  const sid = '01a2cccc-0000-1111-2222-333344445555';
+  const codexFile = path.join(codexDir, `rollout-${yest}T14-00-00-${sid}.jsonl`);
+  const filler = JSON.stringify({ timestamp: tsYest, type: 'event_msg', payload: { type: 'note', text: 'x'.repeat(1800) } });
+  const lines = [
+    JSON.stringify({ timestamp: tsYest, type: 'session_meta', payload: { id: sid, cwd: 'D:\\work\\SeekProj' } }),
+    JSON.stringify({ timestamp: tsYest, type: 'turn_context', payload: { model: 'gpt-6.2-sol' } }),
+    JSON.stringify({
+      timestamp: tsYest,
+      type: 'event_msg',
+      payload: {
+        type: 'token_count',
+        info: {
+          total_token_usage: { input_tokens: 10000, cached_input_tokens: 6000, cache_write_input_tokens: 0, output_tokens: 500, reasoning_output_tokens: 0, total_tokens: 10500 },
+          last_token_usage: { input_tokens: 10000, cached_input_tokens: 6000, cache_write_input_tokens: 0, output_tokens: 500, reasoning_output_tokens: 0, total_tokens: 10500 },
+        },
+      },
+    }),
+  ];
+  for (let i = 0; i < 360; i++) lines.push(filler);
+  lines.push(JSON.stringify({
+    timestamp: tsToday,
+    type: 'event_msg',
+    payload: {
+      type: 'token_count',
+      info: {
+        total_token_usage: { input_tokens: 15000, cached_input_tokens: 9000, cache_write_input_tokens: 0, output_tokens: 900, reasoning_output_tokens: 0, total_tokens: 15900 },
+        last_token_usage: { input_tokens: 5000, cached_input_tokens: 3000, cache_write_input_tokens: 0, output_tokens: 400, reasoning_output_tokens: 0, total_tokens: 5400 },
+      },
+    },
+  }));
+  fs.writeFileSync(codexFile, lines.join('\n') + '\n');
+
+  const verifySeekAndExpand = async useRustScanner => {
+    const dir = path.join(cacheDir, useRustScanner ? 'seek-rust' : 'seek-js');
+    fs.mkdirSync(dir, { recursive: true });
+    const idx = new NativeIndexer({ dir, home, log: quiet, useRustScanner });
+    t.after(() => idx.dispose());
+
+    // 1. Sync today only (binary seek jumps past early turn_context & yesterday!)
+    await idx.sync({ clients: ['codex'], sinceDate: today, untilDate: today });
+    const gToday = idx.queryGraph({ clients: ['codex'], sinceDate: today, untilDate: today });
+    const todayClients = gToday.contributions[0]?.clients || [];
+    assert.equal(todayClients.length, 1);
+    assert.equal(todayClients[0].modelId, 'gpt-6.2-sol', `useRust=${useRustScanner}: post-seek model must recover gpt-6.2-sol`);
+    assert.equal(gToday.contributions[0].totals.tokens, 5_400);
+
+    // 2. Now expand window to yesterday..today (file mtime/size unchanged!)
+    await idx.sync({ clients: ['codex'], sinceDate: yest, untilDate: today });
+    const gBoth = idx.queryGraph({ clients: ['codex'], sinceDate: yest, untilDate: today });
+    const yestDay = gBoth.contributions.find(d => d.date === yest);
+    const todayDay = gBoth.contributions.find(d => d.date === today);
+    assert.ok(yestDay, `useRust=${useRustScanner}: expanded scan must recover yesterday`);
+    assert.equal(yestDay.totals.tokens, 10_500);
+    assert.equal(todayDay.totals.tokens, 5_400);
+  };
+
+  await verifySeekAndExpand(false);
+  if (resolveFastScanBin()) await verifySeekAndExpand(true);
+
+  // Also test Antigravity range-expansion scannedSinceMs
+  const agyDir = path.join(home, '.gemini', 'antigravity');
+  const agyLog = path.join(agyDir, 'brain', 'agy-exp', '.system_generated', 'logs');
+  fs.mkdirSync(agyLog, { recursive: true });
+  const agyDb = new DatabaseSync(path.join(agyDir, 'conversation_summaries.db'));
+  agyDb.exec('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, last_modified_time TEXT, workspace_uris TEXT)');
+  agyDb.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?)').run('agy-exp', tsToday, '[]');
+  agyDb.close();
+  const agyLines = [
+    JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: tsYest, model: 'gemini-4-neon-xhigh', input_tokens: 1000, cache_read_tokens: 2000, output_tokens: 300 }),
+  ];
+  const agyFiller = JSON.stringify({ type: 'TOOL_OUTPUT', created_at: tsYest, content: 'y'.repeat(1800) });
+  for (let i = 0; i < 360; i++) agyLines.push(agyFiller);
+  agyLines.push(JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: tsToday, model: 'gemini-4-neon-xhigh', input_tokens: 500, cache_read_tokens: 1000, output_tokens: 200 }));
+  fs.writeFileSync(path.join(agyLog, 'transcript.jsonl'), agyLines.join('\n') + '\n');
+
+  const agyIdx = new NativeIndexer({ dir: path.join(cacheDir, 'agy-exp'), home, log: quiet });
+  t.after(() => agyIdx.dispose());
+  await agyIdx.sync({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  const ag1 = agyIdx.queryGraph({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.equal(ag1.contributions[0].clients[0].modelId, 'gemini-4-neon', '-xhigh canonicalized');
+  assert.equal(ag1.contributions[0].totals.tokens, 1_700);
+  await agyIdx.sync({ clients: ['antigravity'], sinceDate: yest, untilDate: today });
+  const ag2 = agyIdx.queryGraph({ clients: ['antigravity'], sinceDate: yest, untilDate: today });
+  assert.equal(ag2.contributions.find(d => d.date === yest)?.totals.tokens, 3_300);
+  assert.equal(ag2.contributions.find(d => d.date === today)?.totals.tokens, 1_700);
+});
+
+test('Claude Code oversized >128KB JSONL line preserves usage instead of dropping it', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const today = todayDateLocal();
+  const ts10 = new Date(`${today}T10:00:00`).toISOString();
+  const claudeDir = path.join(home, '.claude', 'projects', 'proj-big');
+  fs.mkdirSync(claudeDir, { recursive: true });
+  const bigLine = JSON.stringify({
+    timestamp: ts10,
+    cwd: 'D:/work/BigClaude',
+    sessionId: 'sess-big-1',
+    message: {
+      id: 'msg_big_1',
+      model: 'claude-opus-5-5',
+      content: 'z'.repeat(160_000),
+      usage: { input_tokens: 1200, output_tokens: 400, cache_read_input_tokens: 5000, cache_creation_input_tokens: 300, output_tokens_details: { thinking_tokens: 100 } },
+    },
+  });
+  assert.ok(Buffer.byteLength(bigLine, 'utf8') > 131_072);
+  fs.writeFileSync(path.join(claudeDir, 'sess-big-1.jsonl'), bigLine + '\n');
+
+  const idx = new NativeIndexer({ dir: cacheDir, home, log: quiet });
+  t.after(() => idx.dispose());
+  await idx.sync({ clients: ['claude'], sinceDate: today, untilDate: today });
+  const g = idx.queryGraph({ clients: ['claude'], sinceDate: today, untilDate: today });
+  assert.equal(g.contributions[0]?.totals.tokens, 7_000);
+  assert.equal(g.contributions[0]?.clients[0]?.modelId, 'claude-opus-5-5');
 });
 
 test('NativeIndexer indexes all 21 harnesses natively with persistent SQLite cursor resume across restarts', async t => {
