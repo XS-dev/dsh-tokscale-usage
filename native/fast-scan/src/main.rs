@@ -10,6 +10,7 @@ const SEEK_BACKOFF_BYTES: u64 = 262_144;
 const MAX_LINE_BYTES: usize = 65_536;
 const NEEDLE_TOKEN_COUNT: &[u8] = b"\"token_count\"";
 const NEEDLE_TURN_CONTEXT: &[u8] = b"\"turn_context\"";
+const NEEDLE_TOKEN_USAGE_REC: &[u8] = b"\"token_usage_record\"";
 
 // ---------------------------------------------------------------------------
 // Minimal RFC 8259 JSON parser & serializer (zero external dependencies)
@@ -327,19 +328,35 @@ fn push_json_str(out: &mut String, s: &str) {
 // ---------------------------------------------------------------------------
 
 fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() || needle.len() > haystack.len() {
+    let nlen = needle.len();
+    if nlen == 0 || nlen > haystack.len() {
         return None;
     }
-    let first = needle[0];
-    let last_start = haystack.len() - needle.len();
-    let mut i = 0;
-    while i <= last_start {
-        if let Some(rel) = haystack[i..=last_start].iter().position(|&b| b == first) {
-            let pos = i + rel;
-            if &haystack[pos..pos + needle.len()] == needle {
+    if nlen == 1 {
+        return haystack.iter().position(|&b| b == needle[0]);
+    }
+    // Anchor on a rarer non-quote interior byte (e.g. 'k' in "token_count", 'x' in "turn_context")
+    // so JSON quotes (every ~12 bytes) don't trigger constant false-positive slice checks.
+    let anchor_off = if needle == NEEDLE_TOKEN_COUNT {
+        3 // 'k'
+    } else if needle == NEEDLE_TURN_CONTEXT {
+        11 // 'x'
+    } else if needle[0] == b'"' && nlen > 2 {
+        nlen - 2
+    } else {
+        0
+    };
+    let anchor = needle[anchor_off];
+    let last_start = haystack.len() - nlen;
+    let mut start = 0usize;
+    while start <= last_start {
+        let slice = &haystack[start + anchor_off..=last_start + anchor_off];
+        if let Some(rel) = slice.iter().position(|&b| b == anchor) {
+            let pos = start + rel;
+            if &haystack[pos..pos + nlen] == needle {
                 return Some(pos);
             }
-            i = pos + 1;
+            start = pos + 1;
         } else {
             return None;
         }
@@ -703,6 +720,8 @@ struct CodexState {
     forked: bool,
     full_scanned: bool,
     scanned_since_ms: i64,
+    last_event_ms: i64,
+    pending_api_done_ms: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -727,6 +746,9 @@ struct Bucket {
     cache_write: u64,
     reasoning: u64,
     messages: u64,
+    gen_ms: u64,
+    timed_tokens: u64,
+    timed_calls: u64,
 }
 
 struct JobResult {
@@ -794,12 +816,23 @@ fn process_line(
     raw_bytes: &[u8],
     mtime_ms: i64,
     start_offset: u64,
+    since_ms: i64,
+    filter_before_since: bool,
     state: &mut CodexState,
     buckets: &mut HashMap<(i64, String), Bucket>,
 ) {
-    if find_bytes(raw_bytes, NEEDLE_TOKEN_COUNT).is_none()
-        && find_bytes(raw_bytes, NEEDLE_TURN_CONTEXT).is_none()
-    {
+    let has_tc = find_bytes(raw_bytes, NEEDLE_TOKEN_COUNT).is_some();
+    let has_rec = if has_tc {
+        false
+    } else {
+        find_bytes(raw_bytes, NEEDLE_TOKEN_USAGE_REC).is_some()
+    };
+    let has_turn = if has_tc || has_rec {
+        false
+    } else {
+        find_bytes(raw_bytes, NEEDLE_TURN_CONTEXT).is_some()
+    };
+    if !has_tc && !has_rec && !has_turn {
         return;
     }
     let Ok(text) = std::str::from_utf8(raw_bytes) else {
@@ -809,10 +842,76 @@ fn process_line(
     if trimmed.is_empty() {
         return;
     }
+    // Fast scalar path for token_usage_record: marks exact API completion before local tool execution
+    if has_rec {
+        if let Some(ty) = pick_str_loose(trimmed, "type") {
+            if ty == "token_usage_record" {
+                if let Some(ts_str) = pick_str_loose(trimmed, "timestamp") {
+                    if let Some(ts_ms) = parse_iso_timestamp_ms(&ts_str) {
+                        state.pending_api_done_ms = ts_ms;
+                    }
+                }
+                if let Some(m) = pick_str_loose(trimmed, "model") {
+                    let ms = m.trim();
+                    if !ms.is_empty() {
+                        state.model = ms.to_string();
+                    }
+                }
+                return;
+            }
+        }
+    }
+    // Fast scalar path for turn_context: avoid allocating full HashMap DOM for 5-40KB context lines
+    if has_turn {
+        if let Some(ty) = pick_str_loose(trimmed, "type") {
+            if ty == "turn_context" {
+                if let Some(ts_str) = pick_str_loose(trimmed, "timestamp") {
+                    if let Some(ts_ms) = parse_iso_timestamp_ms(&ts_str) {
+                        state.last_event_ms = ts_ms;
+                        state.pending_api_done_ms = 0;
+                    }
+                }
+                if let Some(m) =
+                    pick_str_loose(trimmed, "model").or_else(|| pick_str_loose(trimmed, "model_name"))
+                {
+                    let ms = m.trim();
+                    if !ms.is_empty() {
+                        state.model = ms.to_string();
+                        return;
+                    }
+                }
+            }
+        }
+    }
     let Ok(obj) = parse_json(trimmed) else {
         return;
     };
+    if obj.get("type").and_then(Json::as_str) == Some("token_usage_record") {
+        if let Some(ts_ms) = obj
+            .get("timestamp")
+            .and_then(|v| v.as_str().and_then(parse_iso_timestamp_ms).or_else(|| v.as_i64()))
+        {
+            state.pending_api_done_ms = ts_ms;
+        }
+        if let Some(ms) = obj
+            .get("payload")
+            .and_then(|p| p.get("model"))
+            .and_then(Json::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            state.model = ms.to_string();
+        }
+        return;
+    }
     if obj.get("type").and_then(Json::as_str) == Some("turn_context") {
+        if let Some(ts_ms) = obj
+            .get("timestamp")
+            .and_then(|v| v.as_str().and_then(parse_iso_timestamp_ms).or_else(|| v.as_i64()))
+        {
+            state.last_event_ms = ts_ms;
+            state.pending_api_done_ms = 0;
+        }
         if let Some(payload) = obj.get("payload") {
             let m = payload
                 .get("model")
@@ -893,7 +992,16 @@ fn process_line(
         .get("timestamp")
         .and_then(|v| v.as_str().and_then(parse_iso_timestamp_ms).or_else(|| v.as_i64()))
         .unwrap_or(mtime_ms);
+    let prev_ev_ms = state.last_event_ms;
+    let pending_api_done = state.pending_api_done_ms;
+    if ev_ms > 0 {
+        state.last_event_ms = ev_ms;
+    }
+    state.pending_api_done_ms = 0;
     if ev_ms <= 0 {
+        return;
+    }
+    if filter_before_since && since_ms > 0 && ev_ms < since_ms {
         return;
     }
     let active_model = if state.model.is_empty() {
@@ -913,6 +1021,9 @@ fn process_line(
             cache_write: 0,
             reasoning: 0,
             messages: 0,
+            gen_ms: 0,
+            timed_tokens: 0,
+            timed_calls: 0,
         });
     entry.input += delta.input;
     entry.output += delta.output;
@@ -920,6 +1031,20 @@ fn process_line(
     entry.cache_write += delta.cache_write;
     entry.reasoning += delta.reasoning;
     entry.messages += 1;
+    let gen_tok = delta.output + delta.reasoning;
+    let api_end_ms = if pending_api_done > prev_ev_ms && pending_api_done <= ev_ms {
+        pending_api_done
+    } else {
+        ev_ms
+    };
+    if prev_ev_ms > 0 && api_end_ms > prev_ev_ms && gen_tok >= 10 {
+        let dur_ms = (api_end_ms - prev_ev_ms) as u64;
+        if (200..=180_000).contains(&dur_ms) && gen_tok.saturating_mul(1000) <= dur_ms.saturating_mul(2500) {
+            entry.gen_ms += dur_ms;
+            entry.timed_tokens += gen_tok;
+            entry.timed_calls += 1;
+        }
+    }
 }
 
 fn process_job(job: &Job) -> JobResult {
@@ -1034,6 +1159,7 @@ fn process_job(job: &Job) -> JobResult {
         }
     }
 
+    let filter_before_since = !job.can_resume && start_offset > 0 && job.since_ms > 0;
     let mut pos = start_offset;
     let mut last_complete_end = pos;
     let mut skip_first = !job.can_resume && start_offset > 0;
@@ -1070,7 +1196,7 @@ fn process_job(job: &Job) -> JobResult {
                     let seg = &chunk[cursor..line_end];
                     if !oversized && line_buf.is_empty() {
                         if seg.len() <= MAX_LINE_BYTES {
-                            process_line(seg, job.mtime_ms, start_offset, &mut state, &mut buckets);
+                            process_line(seg, job.mtime_ms, start_offset, job.since_ms, filter_before_since, &mut state, &mut buckets);
                         }
                     } else if !oversized && line_buf.len() + seg.len() <= MAX_LINE_BYTES {
                         line_buf.extend_from_slice(seg);
@@ -1078,6 +1204,8 @@ fn process_job(job: &Job) -> JobResult {
                             &line_buf,
                             job.mtime_ms,
                             start_offset,
+                            job.since_ms,
+                            filter_before_since,
                             &mut state,
                             &mut buckets,
                         );
@@ -1109,7 +1237,7 @@ fn process_job(job: &Job) -> JobResult {
             if trimmed.is_empty() {
                 last_complete_end = pos;
             } else if parse_json(trimmed).is_ok() {
-                process_line(&line_buf, job.mtime_ms, start_offset, &mut state, &mut buckets);
+                process_line(&line_buf, job.mtime_ms, start_offset, job.since_ms, filter_before_since, &mut state, &mut buckets);
                 last_complete_end = pos;
             }
         }
@@ -1174,6 +1302,14 @@ fn parse_jobs(input: &str) -> Result<Vec<Job>, String> {
                 .and_then(|s| s.get("scannedSinceMs"))
                 .and_then(Json::as_i64)
                 .unwrap_or(0),
+            last_event_ms: st_obj
+                .and_then(|s| s.get("lastEventMs"))
+                .and_then(Json::as_i64)
+                .unwrap_or(0),
+            pending_api_done_ms: st_obj
+                .and_then(|s| s.get("pendingApiDoneMs"))
+                .and_then(Json::as_i64)
+                .unwrap_or(0),
         };
         jobs.push(Job {
             file_path,
@@ -1205,10 +1341,12 @@ fn serialize_results(results: &[JobResult]) -> String {
         out.push_str(",\"model\":");
         push_json_str(&mut out, &r.state.model);
         out.push_str(&format!(
-            ",\"forked\":{},\"fullScanned\":{},\"scannedSinceMs\":{},\"prevTotal\":",
+            ",\"forked\":{},\"fullScanned\":{},\"scannedSinceMs\":{},\"lastEventMs\":{},\"pendingApiDoneMs\":{},\"prevTotal\":",
             if r.state.forked { "true" } else { "false" },
             if r.state.full_scanned { "true" } else { "false" },
-            r.state.scanned_since_ms
+            r.state.scanned_since_ms,
+            r.state.last_event_ms,
+            r.state.pending_api_done_ms
         ));
         if let Some(pt) = r.state.prev_total {
             out.push_str(&format!(
@@ -1226,8 +1364,8 @@ fn serialize_results(results: &[JobResult]) -> String {
             out.push_str(&format!("{{\"tsMs\":{},\"model\":", b.ts_ms));
             push_json_str(&mut out, &b.model);
             out.push_str(&format!(
-                ",\"input\":{},\"output\":{},\"cacheRead\":{},\"cacheWrite\":{},\"reasoning\":{},\"messages\":{}}}",
-                b.input, b.output, b.cache_read, b.cache_write, b.reasoning, b.messages
+                ",\"input\":{},\"output\":{},\"cacheRead\":{},\"cacheWrite\":{},\"reasoning\":{},\"messages\":{},\"genMs\":{},\"timedTokens\":{},\"timedCalls\":{}}}",
+                b.input, b.output, b.cache_read, b.cache_write, b.reasoning, b.messages, b.gen_ms, b.timed_tokens, b.timed_calls
             ));
         }
         out.push_str("]}");

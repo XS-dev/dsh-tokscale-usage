@@ -29,6 +29,8 @@ jobs:
           node --check lib/sources.mjs
           node --check lib/tui-cache.mjs
           node --check lib/pricing.mjs
+          node --check lib/agy-proto.mjs
+          node --check lib/agy-db-worker.mjs
           node --check lib/native-indexer.mjs
       - name: Unit tests
         run: npm test

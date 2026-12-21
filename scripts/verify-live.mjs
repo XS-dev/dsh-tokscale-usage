@@ -34,14 +34,16 @@ export async function verifyReport({ origin, client = 'dsh', range = 'today', mo
     log.error('FAIL (service): unexpected report schema or engine');
     return 1;
   }
-  if (meta.client !== client || meta.model !== model || meta.range !== range ||
+  const canonClient = c => (c === 'antigravity-extension' || c === 'antigravity-cli' ? 'antigravity' : c);
+  const reqClientCanon = canonClient(client);
+  if (canonClient(meta.client) !== reqClientCanon || meta.model !== model || meta.range !== range ||
       (since && meta.since !== since) || (until && meta.until !== until)) {
     log.error('FAIL (service): report selection does not match request');
     return 1;
   }
   const errors = meta.errors && typeof meta.errors === 'object' ? Object.entries(meta.errors) : [];
   const rows = data.metrics.entries;
-  const mismatched = rows.some(e => (client !== 'all' && e.client !== client) || (model !== 'all' && e.model !== model));
+  const mismatched = rows.some(e => (client !== 'all' && canonClient(e.client) !== reqClientCanon) || (model !== 'all' && e.model !== model));
   if (mismatched) { log.error('FAIL (data): report contains entries outside requested filters'); return 2; }
   if (!meta.updatedAt || meta.stale || errors.length || rows.length === 0 || !(Number(data.metrics.totalTokens) > 0)) {
     log.error('FAIL (data): no non-stale, error-free report with recorded tokens' + (errors.length ? ' (' + errors.map(([k, v]) => `${k}: ${v}`).join('; ') + ')' : ''));

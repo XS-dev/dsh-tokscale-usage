@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | **DeepSeek Harness** | `dsh` | **内置原生 (SQLite)** | `~/.dsh/storages/dsh-context/overview-cache.{v3,v1}` | `mtime` 缓存快照解析（兼容 v3 分片与 v1） |
 | **OpenAI Codex** | `codex` | **内置原生 (SQLite)** | `~/.codex/sessions/YYYY/MM/DD/*.jsonl` | 持久化字节偏移增量差分 + 二分定位 |
-| **Antigravity** | `antigravity` | **内置原生 (SQLite)** | `~/.gemini/antigravity/{conversation_summaries.db,brain/*/logs/transcript.jsonl}` | 字节偏移增量 + 超大行轻量正则提取 |
+| **Antigravity** | `antigravity` | **内置原生 (SQLite)** | `~/.gemini/antigravity/{conversations/*.db,conversation_summaries.db,brain/*/logs/transcript.jsonl}` | 流式 Protobuf SQLite（含精确 TTFT/解码耗时）+ `transcript.jsonl` 回退 |
 | **Claude Code** | `claude` | **内置原生 (SQLite)** | `~/.claude/projects/**/*.jsonl` | 字节偏移增量 + `message.id` 流式去重 |
 | **Gemini CLI** | `gemini` | **内置原生 (SQLite)** | `~/.gemini/tmp/*/chats/*.json` | `mtime` 缓存快照解析 |
 | **OpenCode** | `opencode` | **内置原生 (SQLite)** | `opencode*.db` / `storage/message/**/*.json` | 只读 SQLite + 旧版 JSON 快照 |
@@ -41,7 +41,7 @@
 - **命令行安装（`dsh web` 或指定 profile）**：
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.3.1/dsh-tokscale-usage-1.3.1.tgz
+dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.3.2/dsh-tokscale-usage-1.3.2.tgz
 ```
 
 ## 功能概览

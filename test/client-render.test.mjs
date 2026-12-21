@@ -761,7 +761,7 @@ test('U1+P1: deduplicates dark palette tokens, isolates below-the-fold sections,
   assert.equal(darkCanvasMatches.length, 1, 'dark palette defined once in DARK_PALETTE_VARS');
 
   // Below-the-fold containment + fallback + visibility-aware polling
-  assert.ok(code.includes('.tu-tri') && code.includes('contain-intrinsic-size: auto none auto 320px'), 'applies content-visibility containment to below-fold .tu-tri');
+  assert.ok(code.includes('.tu-tri') && code.includes('contain-intrinsic-size: auto 320px'), 'applies content-visibility containment to below-fold .tu-tri');
   assert.ok(code.includes('.tu-cal-sec') && code.includes('@supports not (content-visibility: auto)'), 'applies containment fallback for .tu-cal-sec');
   assert.ok(code.includes("document.visibilityState === 'hidden'"), 'pauses 1.2s polling while tab is hidden');
 
@@ -779,6 +779,124 @@ test('U1+P1: deduplicates dark palette tokens, isolates below-the-fold sections,
   const filteredSel = { client: 'codex', model: 'all', range: 'today', since: '', until: '' };
   const filteredNodes = nodes(setup([filteredSel, filteredSel, data, { clients: ['codex'], models: [] }]).render());
   assert.ok(filteredNodes.some(n => n?.props?.className === 'tu-filter-ribbon'), 'shows dedicated filter ribbon when a filter chip is active');
+});
+
+test('single-day view defaults to 24h smooth curve and switches cleanly to 24h Agent stacked, cumulative, and cache hit views', () => {
+  const todaySel = { client: 'all', model: 'all', range: 'today', since: '', until: '' };
+  const hourly = Array.from({ length: 24 }, (_, i) => {
+    const hour = `${String(i).padStart(2, '0')}:00`;
+    if (i === 9) {
+      return { hour, input: 4_000_000, output: 2_000_000, cacheRead: 54_000_000, cacheWrite: 0, reasoning: 0, totalTokens: 60_000_000, cost: 14.5, byClient: { antigravity: 40_000_000, codex: 20_000_000 } };
+    }
+    if (i === 14) {
+      return { hour, input: 10_000_000, output: 6_000_000, cacheRead: 144_000_000, cacheWrite: 0, reasoning: 0, totalTokens: 160_000_000, cost: 38.0, byClient: { antigravity: 100_000_000, codex: 60_000_000 } };
+    }
+    return { hour, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 0, cost: 0, byClient: {} };
+  });
+  const data = {
+    metrics: {
+      totalTokens: 220_000_000, input: 14_000_000, output: 8_000_000, reasoning: 0, cacheRead: 198_000_000, cacheWrite: 0, cost: 52.5, messages: 64,
+      entries: [
+        { client: 'antigravity', model: 'gemini-4-carbon', input: 9_000_000, output: 5_000_000, reasoning: 0, cacheRead: 126_000_000, cacheWrite: 0, cost: 34.0, messageCount: 40 },
+        { client: 'codex', model: 'gpt-6.2-astra', input: 5_000_000, output: 3_000_000, reasoning: 0, cacheRead: 72_000_000, cacheWrite: 0, cost: 18.5, messageCount: 24 },
+      ],
+    },
+    daily: [{ date: '2026-12-20', totalTokens: 220_000_000, cost: 52.5, byClient: { antigravity: 140_000_000, codex: 80_000_000 } }],
+    hourly,
+    heatmap: [],
+    workspaces: [],
+    tasks: [],
+    meta: { trendsAvailable: true, derivedFromBase: true, sinceDate: '2026-12-20', untilDate: '2026-12-20' },
+  };
+
+  const { render } = setup([todaySel, todaySel, data, { clients: ['antigravity', 'codex'], models: [] }]);
+
+  // 1. Default single-day renders smooth 24h curve AND shows mode switcher (Stacked / 24h / Cumulative / Cache %)
+  const initialNodes = nodes(render());
+  assert.equal(initialNodes.some(n => n?.type === 'rect' && String(n.props?.className || '').includes('tu-bar')), false, 'default single-day uses smooth 24h curve with zero vertical bars');
+  const stackedBtn = initialNodes.find(n => n?.type === 'button' && n.children.includes('Stacked'));
+  const hourlyBtn = initialNodes.find(n => n?.type === 'button' && n.children.includes('24h'));
+  const cumBtn = initialNodes.find(n => n?.type === 'button' && n.children.includes('Cumulative'));
+  const cacheBtn = initialNodes.find(n => n?.type === 'button' && n.children.includes('Cache %'));
+  assert.ok(stackedBtn && hourlyBtn && cumBtn && cacheBtn, 'single-day view renders all 4 24h mode switcher buttons');
+
+  // 2. Switch to Stacked -> renders 24h per-Agent stacked bars + Agent legend toggle
+  stackedBtn.props.onClick();
+  const stackedNodes = nodes(render());
+  const stackedText = stackedNodes.filter(x => typeof x === 'string').join(' ');
+  assert.ok(stackedText.includes('24h Agent stacked usage'), 'switches heading to 24h Agent stacked usage');
+  const agyBars = stackedNodes.filter(n => n?.type === 'rect' && n.props?.['data-agent-tone'] === 'antigravity');
+  const codexBars = stackedNodes.filter(n => n?.type === 'rect' && n.props?.['data-agent-tone'] === 'codex');
+  assert.equal(agyBars.length, 2, 'renders antigravity stacked bar segments across active hours');
+  assert.equal(codexBars.length, 2, 'renders codex stacked bar segments across active hours');
+
+  // Interactive legend toggle hides codex series in 24h stacked view
+  const codexLegendBtn = stackedNodes.find(n => n?.type === 'button' && n.props?.title === 'Click to toggle series visibility' && n.children.includes('codex'));
+  assert.ok(codexLegendBtn, 'renders interactive Agent legend toggle in 24h stacked mode');
+  codexLegendBtn.props.onClick();
+  const afterHideNodes = nodes(render());
+  assert.equal(afterHideNodes.filter(n => n?.type === 'rect' && n.props?.['data-agent-tone'] === 'codex').length, 0, 'hides codex segments when toggled off');
+  assert.equal(afterHideNodes.filter(n => n?.type === 'rect' && n.props?.['data-agent-tone'] === 'antigravity').length, 2, 'keeps antigravity segments visible');
+
+  // 3. Switch to Cumulative & Cache % -> both operate on 24h series without collapsing to Single-day usage profile
+  const cumBtn2 = afterHideNodes.find(n => n?.type === 'button' && n.children.includes('Cumulative'));
+  cumBtn2.props.onClick();
+  const cumText = nodes(render()).filter(x => typeof x === 'string').join(' ');
+  assert.ok(cumText.includes('24h cumulative spend'), 'switches to 24h cumulative spend');
+  assert.equal(cumText.includes('Single-day usage profile'), false, 'never falls back to static ring when hourly data exists');
+
+  const cacheBtn2 = nodes(render()).find(n => n?.type === 'button' && n.children.includes('Cache %'));
+  cacheBtn2.props.onClick();
+  const cacheNodes = nodes(render());
+  const cacheText = cacheNodes.filter(x => typeof x === 'string').join(' ');
+  assert.ok(cacheText.includes('24h cache hit rate'), 'switches to 24h cache hit rate');
+  assert.equal(cacheNodes.filter(n => n?.type === 'circle' && n.props?.r === 2.5).length, 2, 'plots cache hit points strictly on active hours (ignores 22 zero-token sleeping hours)');
+
+  // 4. Switch back to 24h -> restores smooth cubic spline curve with zero vertical bars
+  const hourlyBtn2 = cacheNodes.find(n => n?.type === 'button' && n.children.includes('24h'));
+  hourlyBtn2.props.onClick();
+  const backNodes = nodes(render());
+  assert.equal(backNodes.some(n => n?.type === 'rect' && String(n.props?.className || '').includes('tu-bar')), false, 'switching back to 24h removes stacked bars');
+  assert.ok(backNodes.some(n => n?.type === 'path' && String(n.props?.d || '').includes(' C ')), 'restores smooth 24h spline curve');
+});
+
+test('health-audit P1/P2 UI guards: hides empty tok/s tabs, highlights Today/Yesterday on calendar, exposes TaskCard keyboard a11y, and adapts MA legend', () => {
+  const yestSel = { client: 'all', model: 'all', range: 'yesterday', since: '', until: '' };
+  const noTpData = {
+    metrics: {
+      totalTokens: 100_000, input: 10_000, output: 5_000, reasoning: 0, cacheRead: 85_000, cacheWrite: 0, cost: 1.5, messages: 4,
+      entries: [{ client: 'codex', model: 'gpt-6.3-astra', input: 10_000, output: 5_000, reasoning: 0, cacheRead: 85_000, cacheWrite: 0, cost: 1.5, messageCount: 4 }],
+    },
+    daily: [{ date: '2026-12-19', totalTokens: 100_000, cost: 1.5, byClient: { codex: 100_000 } }],
+    hourly: [],
+    calendarDays: [{ date: '2026-12-19', tokens: 100_000, cost: 1.5, messages: 4, intensity: 3 }],
+    heatmap: [{ date: '2026-12-19', tokens: 100_000, cost: 1.5, messages: 4, intensity: 3 }],
+    workspaces: [],
+    tasks: [{ client: 'codex', id: 't-1', title: 'Audit fix', cwd: 'D:/work/app', workspaceKey: 'D:/work/app', model: 'gpt-6.3-astra', totalTokens: 100_000, cost: 1.5, input: 10_000, output: 5_000, cacheRead: 85_000, outputTps: null }],
+    meta: { trendsAvailable: true, derivedFromBase: true, sinceDate: '2026-12-19', untilDate: '2026-12-19' },
+  };
+  const noTpNodes = nodes(setup([yestSel, yestSel, noTpData, { clients: ['codex'], models: ['gpt-6.3-astra'] }]).render());
+  assert.equal(noTpNodes.some(n => n?.type === 'button' && n.children.includes('tok/s')), false, 'hides ModelRanking tok/s tab when no model has throughput');
+  assert.equal(noTpNodes.some(n => n?.type === 'button' && n.children.includes('By speed')), false, 'hides TaskStream By speed sort when no task has outputTps');
+  const dateInput = noTpNodes.find(n => n?.type === 'input' && n.props?.type === 'date');
+  assert.equal(dateInput?.props?.value, '2026-12-19', 'UsageCalendarCard highlights and binds Yesterday preset date');
+  const taskCard = noTpNodes.find(n => n?.props?.className === 'tu-task-card');
+  assert.equal(taskCard?.props?.role, 'button', 'TaskCard exposes keyboard button role');
+  assert.equal(taskCard?.props?.tabIndex, 0, 'TaskCard is keyboard focusable');
+  assert.equal(taskCard?.props?.['aria-expanded'], false, 'TaskCard exposes aria-expanded state');
+
+  // With throughput present, both ModelRanking tok/s and TaskStream By speed appear
+  const withTpData = {
+    ...noTpData,
+    metrics: {
+      ...noTpData.metrics,
+      entries: [{ ...noTpData.metrics.entries[0], throughput: { tokensPerSec: 120, timedTokens: 5000, totalDurationMs: 41666, outputNormalized: true, source: 'codex-native' } }],
+    },
+    tasks: [{ ...noTpData.tasks[0], outputTps: 120 }],
+  };
+  const withTpNodes = nodes(setup([yestSel, yestSel, withTpData, { clients: ['codex'], models: ['gpt-6.3-astra'] }]).render());
+  assert.ok(withTpNodes.some(n => n?.type === 'button' && n.children.includes('tok/s')), 'shows ModelRanking tok/s tab when throughput exists');
+  assert.ok(withTpNodes.some(n => n?.type === 'button' && n.children.includes('By speed')), 'shows TaskStream By speed sort when task throughput exists');
 });
 
 

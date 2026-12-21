@@ -65,7 +65,6 @@ window.__ModuleLoader__.load({
       cline: 'var(--tu-c7)',
       other: 'var(--tu-c-other)',
     };
-    const FALLBACK_SERIES = COOL_PALETTE;
 
     const TOKEN_COLORS = {
       output: 'var(--tu-tok-output)',
@@ -149,62 +148,45 @@ window.__ModuleLoader__.load({
     ].join('\n        ');
 
     const STUDIO_CSS = `
-      /* =======================================================================
-         Light Theme (Default & Explicit): Cool Mineral Alabaster Palette
-         ======================================================================= */
       [data-tokscale-usage],
       [data-tokscale-usage][data-tu-theme='light'] {
         color-scheme: light;
-
-        /* 1. Cool Slate Ink Hierarchy (high legibility on daylight surfaces) */
         --tu-ink: #0f172a;
         --tu-ink-2: #475569;
         --tu-ink-3: #64748b;
-
-        /* 2. 4-Tier Surface Architecture (S0 Canvas -> S1 Card -> S2 Well -> S3 Frosted Dock) */
         --tu-s0: #f3f6fa;
         --tu-s1: #ffffff;
         --tu-s2: #eef2f7;
-        --tu-s3: rgba(255, 255, 255, 0.92);
-
-        /* 3. Hairlines & Grid */
+        --tu-s3: rgba(255, 255, 255, 0.94);
         --tu-line: rgba(15, 23, 42, 0.085);
         --tu-line-strong: rgba(15, 23, 42, 0.165);
         --tu-grid: rgba(15, 23, 42, 0.055);
         --tu-track: #e5ebf2;
-
-        /* 4. Graphite Luminance Ramp & Low-Saturation Cool Mineral Palette */
         --tu-tone-1: #334155;
         --tu-tone-2: #475569;
         --tu-tone-3: #64748b;
         --tu-tone-4: #94a3b8;
         --tu-tone-5: #cbd5e1;
-
-        --tu-cool-1: #3b6ea5; /* Fjord Steel Blue */
-        --tu-cool-2: #34787e; /* Glacier Slate Teal */
-        --tu-cool-3: #576399; /* Muted Periwinkle */
-        --tu-cool-4: #3d7c6b; /* Nordic Pine Mist */
-        --tu-cool-5: #5c728d; /* Cerulean Slate */
-        --tu-cool-6: #6d6496; /* Cool Twilight Slate */
-
+        --tu-cool-1: #3b6ea5;
+        --tu-cool-2: #34787e;
+        --tu-cool-3: #576399;
+        --tu-cool-4: #3d7c6b;
+        --tu-cool-5: #5c728d;
+        --tu-cool-6: #6d6496;
         --tu-tok-output: var(--tu-cool-1);
         --tu-tok-reasoning: var(--tu-cool-3);
         --tu-tok-cache-write: var(--tu-tone-3);
         --tu-tok-input: var(--tu-cool-2);
         --tu-tok-cache-read: var(--tu-cool-4);
         --tu-spend: var(--tu-cool-2);
-
-        /* 5. Fixed Agent Identity Slots (Daylight-harmonized muted tones) */
-        --tu-c1: #2b6cb0; /* dsh */
-        --tu-c2: #b86246; /* claude */
-        --tu-c3: #288068; /* codex */
-        --tu-c4: #5b54b8; /* antigravity */
-        --tu-c5: #a8557c; /* gemini */
-        --tu-c6: #2f7d58; /* cursor */
-        --tu-c7: #a67828; /* other cli */
+        --tu-c1: #2b6cb0;
+        --tu-c2: #b86246;
+        --tu-c3: #288068;
+        --tu-c4: #5b54b8;
+        --tu-c5: #a8557c;
+        --tu-c6: #2f7d58;
+        --tu-c7: #a67828;
         --tu-c-other: var(--tu-tone-4);
-
-        /* 6. Focus & Sequential Ramp (never binds near-black host brand var) */
         --tu-accent: #2c66b8;
         --tu-accent-fg: #ffffff;
         --tu-accent-soft: rgba(44, 102, 184, 0.10);
@@ -214,32 +196,21 @@ window.__ModuleLoader__.load({
         --tu-seq-2: #9dbde6;
         --tu-seq-3: #5f90d1;
         --tu-seq-4: #2c66b8;
-
-        /* 7. System Status (non-chart) */
         --tu-ok: #1f7a68;
         --tu-warn: #b07419;
         --tu-err: #c23b3b;
-
-        /* 8. Elevation Shadows */
         --tu-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.045), 0 0 0 0.5px rgba(15, 23, 42, 0.03);
         --tu-shadow-dock: 0 1px 0 rgba(15, 23, 42, 0.08), 0 6px 18px -10px rgba(15, 23, 42, 0.10);
         --tu-shadow-3: 0 0 0 1px rgba(15, 23, 42, 0.12), 0 12px 28px -8px rgba(15, 23, 42, 0.18);
       }
-
-      /* =======================================================================
-         Dark Theme (Host Sync & Media Fallback): Deep Obsidian Slate Palette
-         ======================================================================= */
       @media (prefers-color-scheme: dark) {
         [data-tokscale-usage]:not([data-tu-theme='light']) {
           ${DARK_PALETTE_VARS}
         }
       }
-
       [data-tokscale-usage][data-tu-theme='dark'] {
         ${DARK_PALETTE_VARS}
       }
-
-      /* Shared Geometry, Typography & Motion Invariants */
       [data-tokscale-usage] {
         --tu-sp-0: 2px; --tu-sp-1: 4px; --tu-sp-2: 6px; --tu-sp-3: 8px;
         --tu-sp-4: 12px; --tu-sp-5: 16px; --tu-sp-6: 20px; --tu-sp-7: 24px;
@@ -253,6 +224,13 @@ window.__ModuleLoader__.load({
         --tu-ease: cubic-bezier(.2, .8, .2, 1);
         --tu-d1: 120ms; --tu-d2: 200ms; --tu-d3: 320ms;
         --tu-dim: .32;
+        --tu-spend-ink: color-mix(in oklab, var(--tu-spend) 76%, var(--tu-ink));
+        --tu-warn-ink: color-mix(in oklab, var(--tu-warn) 76%, var(--tu-ink));
+        --tu-reas-soft: color-mix(in oklab, var(--tu-tok-reasoning) 14%, var(--tu-s1));
+        --tu-reas-ink: color-mix(in oklab, var(--tu-tok-reasoning) 74%, var(--tu-ink));
+        --tu-cool2-ink: color-mix(in oklab, var(--tu-cool-2) 74%, var(--tu-ink));
+        --tu-err-soft: color-mix(in oklab, var(--tu-err) 12%, var(--tu-s1));
+        --tu-err-ink: color-mix(in oklab, var(--tu-err) 76%, var(--tu-ink));
 
         display: flex;
         flex-direction: column;
@@ -264,18 +242,13 @@ window.__ModuleLoader__.load({
         font: var(--tu-fw-text) var(--tu-fs-2)/1.45 var(--tu-font-sans);
         font-variant-numeric: tabular-nums lining-nums;
         -webkit-font-smoothing: antialiased;
-        text-rendering: optimizeLegibility;
         container-type: inline-size;
         container-name: studio;
       }
-
-      /* Fixed Non-Scrolling Top Dock + Dedicated Scroll Stage (zero top-edge content bleed) */
       [data-tokscale-usage] .tu-top-dock {
         flex: 0 0 auto;
         z-index: 20;
-        background: var(--tu-s3);
-        -webkit-backdrop-filter: blur(14px) saturate(1.3);
-        backdrop-filter: blur(14px) saturate(1.3);
+        background: var(--tu-s1);
         border-bottom: 1px solid var(--tu-line);
         box-shadow: var(--tu-shadow-dock);
         padding: 10px clamp(12px, 2vw, 24px);
@@ -296,8 +269,6 @@ window.__ModuleLoader__.load({
         align-content: start;
         gap: var(--tu-sp-4);
       }
-
-      /* Surfaces */
       [data-tokscale-usage] .tu-card {
         background: var(--tu-s1);
         border: 1px solid var(--tu-line);
@@ -312,8 +283,6 @@ window.__ModuleLoader__.load({
         border-radius: var(--tu-r-md);
         padding: var(--tu-sp-3) var(--tu-sp-4);
       }
-
-      /* Unified Card Header (single consistent header grammar across all cards) */
       [data-tokscale-usage] .tu-card-hd {
         display: flex;
         align-items: center;
@@ -346,41 +315,14 @@ window.__ModuleLoader__.load({
         flex-shrink: 0;
         margin-left: auto;
       }
-
-      /* Swiss Instrument Numeric Anatomy */
       [data-tokscale-usage] .tu-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
       [data-tokscale-usage] .tu-val { font-weight: var(--tu-fw-strong); color: var(--tu-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-      [data-tokscale-usage] .tu-val--xl { font-size: var(--tu-fs-6); line-height: 28px; letter-spacing: -.02em; }
-      [data-tokscale-usage] .tu-val--lg { font-size: var(--tu-fs-5); line-height: 25px; letter-spacing: -.015em; }
-      [data-tokscale-usage] .tu-val--md { font-size: var(--tu-fs-4); line-height: 21px; letter-spacing: -.01em; }
       [data-tokscale-usage] .tu-unit { font-size: var(--tu-fs-1); font-weight: var(--tu-fw-text); color: var(--tu-ink-3); margin-left: .28em; letter-spacing: 0; }
       [data-tokscale-usage] .tu-mono { font-family: var(--tu-font-mono); font-size: var(--tu-fs-1); letter-spacing: 0; }
-      [data-tokscale-usage] .tu-meta { font-size: var(--tu-fs-1); color: var(--tu-ink-3); }
-      [data-tokscale-usage] .tu-overline { font-size: var(--tu-fs-1); font-weight: var(--tu-fw-ui); color: var(--tu-ink-2); letter-spacing: .02em; }
-
-      /* Chips, Swatches & Meters */
-      [data-tokscale-usage] .tu-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--tu-sp-1);
-        height: 20px;
-        padding: 0 var(--tu-sp-3);
-        border-radius: var(--tu-r-pill);
-        background: var(--tu-s2);
-        color: var(--tu-ink-2);
-        font-size: var(--tu-fs-1);
-        font-weight: var(--tu-fw-ui);
-        white-space: nowrap;
-        border: 1px solid var(--tu-line);
-      }
-      [data-tokscale-usage] .tu-chip--accent { background: var(--tu-accent-soft); color: var(--tu-accent-ink); border-color: color-mix(in oklab, var(--tu-accent) 32%, transparent); }
-      [data-tokscale-usage] .tu-hatch {
-        background-image: repeating-linear-gradient(45deg, color-mix(in oklab, var(--tu-s1) 48%, transparent) 0 1.5px, transparent 1.5px 4px);
-      }
+      [data-tokscale-usage] .tu-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; flex-shrink: 0; }
+      [data-tokscale-usage] .tu-pill-xs { font-size: var(--tu-fs-1); padding: 0 5px; border-radius: 999px; flex-shrink: 0; }
       [data-tokscale-usage] .tu-meter { display: flex; height: var(--tu-meter-sm); gap: 1px; border-radius: var(--tu-r-pill); overflow: hidden; background: var(--tu-track); }
       [data-tokscale-usage] .tu-meter--md { height: var(--tu-meter-md); gap: 1.5px; }
-
-      /* Controls & Segmented Switcher (elevated S1 pill inside sunken S2 track) */
       [data-tokscale-usage] .tu-btn {
         padding: 4px var(--tu-sp-3);
         border: 1px solid var(--tu-line);
@@ -405,7 +347,7 @@ window.__ModuleLoader__.load({
         position: relative;
         display: inline-grid;
         grid-auto-flow: column;
-        grid-auto-columns: minmax(max-content, 1fr);
+        grid-auto-columns: 1fr;
         flex-shrink: 0;
         padding: 2px;
         border: 1px solid var(--tu-line);
@@ -425,6 +367,7 @@ window.__ModuleLoader__.load({
         background: var(--tu-s1);
         box-shadow: 0 0 0 1px var(--tu-line), 0 1px 2px rgba(0, 0, 0, 0.06);
         border-radius: calc(var(--tu-r-md) - 2px);
+        will-change: transform;
         transition: transform var(--tu-d2) var(--tu-ease);
       }
       [data-tokscale-usage] .tu-seg > button {
@@ -441,8 +384,6 @@ window.__ModuleLoader__.load({
         transition: color var(--tu-d2) var(--tu-ease);
       }
       [data-tokscale-usage] .tu-seg > button[aria-pressed='true'] { color: var(--tu-ink); font-weight: var(--tu-fw-strong); }
-
-      /* SVG Chart & Ring Family Grammar */
       [data-tokscale-usage] svg text { font-family: var(--tu-font-sans); font-variant-numeric: tabular-nums; }
       [data-tokscale-usage] .tu-grid-line { stroke: var(--tu-grid); stroke-width: 1; shape-rendering: crispEdges; }
       [data-tokscale-usage] .tu-baseline { stroke: var(--tu-line-strong); stroke-width: 1; shape-rendering: crispEdges; }
@@ -457,29 +398,37 @@ window.__ModuleLoader__.load({
         stroke-linecap: round;
       }
       [data-tokscale-usage] .tu-ring-track { fill: none; stroke: var(--tu-track); }
-      [data-tokscale-usage] .tu-arc { fill: none; transition: stroke-dasharray 360ms var(--tu-ease), stroke-dashoffset 360ms var(--tu-ease), opacity var(--tu-d2) var(--tu-ease); }
-      @starting-style { [data-tokscale-usage] .tu-arc { stroke-dasharray: 0 999; } }
+      [data-tokscale-usage] .tu-arc { fill: none; transition: stroke-dasharray 320ms var(--tu-ease), stroke-dashoffset 320ms var(--tu-ease), opacity var(--tu-d2) var(--tu-ease); }
+      [data-tokscale-usage] .tu-arc-static { fill: none; transition: opacity var(--tu-d2) var(--tu-ease); }
       [data-tokscale-usage] [data-agent-tone], [data-tokscale-usage] [data-model-tone] { transition: opacity var(--tu-d2) var(--tu-ease), fill-opacity var(--tu-d2) var(--tu-ease); }
-
-      /* Collapse, Motion, Tooltip & Crosshair */
       [data-tokscale-usage] .tu-collapse {
-        display: grid;
-        grid-template-rows: 0fr;
         opacity: 0;
-        transition: grid-template-rows var(--tu-d3) var(--tu-ease), opacity var(--tu-d2) var(--tu-ease);
+        transform: translateY(-4px);
+        max-height: 0;
+        overflow: hidden;
+        pointer-events: none;
+        transition: opacity var(--tu-d1) var(--tu-ease), transform var(--tu-d1) var(--tu-ease);
       }
-      [data-tokscale-usage] .tu-collapse[data-open='true'] { grid-template-rows: 1fr; opacity: 1; }
-      [data-tokscale-usage] .tu-collapse > div { min-height: 0; overflow: hidden; }
+      [data-tokscale-usage] .tu-collapse[data-open='true'] {
+        opacity: 1;
+        transform: none;
+        max-height: none;
+        overflow: visible;
+        pointer-events: auto;
+      }
+      [data-tokscale-usage] .tu-collapse > div { min-height: 0; }
       @keyframes tu-fade-up { from { opacity: 0; transform: translateY(4px); } }
       [data-tokscale-usage] .tu-enter { animation: tu-fade-up var(--tu-d2) var(--tu-ease) both; }
       @keyframes tu-grow { from { transform: scaleY(.03); opacity: 0; } }
       [data-tokscale-usage] .tu-bar-col {
         transform-box: fill-box;
         transform-origin: 50% 100%;
-        animation: tu-grow 400ms var(--tu-ease) both;
-        animation-delay: calc(min(var(--i, 0), 40) * 6ms);
+        animation: tu-grow 380ms var(--tu-ease) both;
+        animation-delay: calc(min(var(--i, 0), 36) * 5ms);
       }
-      [data-tokscale-usage] .tu-bar { transition: y var(--tu-d3) var(--tu-ease), height var(--tu-d3) var(--tu-ease), fill-opacity var(--tu-d2) var(--tu-ease); }
+      [data-tokscale-usage] .tu-bar-col-static { animation: none; }
+      [data-tokscale-usage] .tu-bar, [data-tokscale-usage] .tu-bar-static { transition: fill-opacity var(--tu-d2) var(--tu-ease); }
+      [data-tokscale-usage] .tu-wd-bar { width: 100%; height: 100%; border-radius: 4px; transform-origin: bottom; transition: transform var(--tu-d3) var(--tu-ease); }
       [data-tokscale-usage] .tu-tip {
         position: absolute;
         top: 8px;
@@ -488,15 +437,14 @@ window.__ModuleLoader__.load({
         pointer-events: none;
         z-index: 6;
         background: var(--tu-s3);
-        -webkit-backdrop-filter: blur(12px) saturate(1.35);
-        backdrop-filter: blur(12px) saturate(1.35);
         box-shadow: var(--tu-shadow-3);
         border-radius: var(--tu-r-md);
         padding: var(--tu-sp-3) var(--tu-sp-4);
         font-size: var(--tu-fs-2);
         display: grid;
         gap: var(--tu-sp-1);
-        transition: transform 130ms var(--tu-ease), opacity 110ms var(--tu-ease);
+        will-change: transform;
+        transition: transform 120ms var(--tu-ease), opacity 100ms var(--tu-ease);
       }
       [data-tokscale-usage] .tu-crosshair {
         position: absolute;
@@ -507,10 +455,11 @@ window.__ModuleLoader__.load({
         border-left: 1px solid color-mix(in oklab, var(--tu-ink) 24%, transparent);
         pointer-events: none;
         z-index: 4;
-        transition: transform 85ms var(--tu-ease), opacity 110ms var(--tu-ease);
+        will-change: transform;
+        transition: transform 80ms var(--tu-ease), opacity 100ms var(--tu-ease);
       }
       @keyframes tu-indet { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
-      [data-tokscale-usage] .tu-report { position: relative; display: grid; gap: var(--tu-sp-4); }
+      [data-tokscale-usage] .tu-report { position: relative; display: grid; gap: var(--tu-sp-4); overflow-x: clip; }
       [data-tokscale-usage] .tu-report::before {
         content: '';
         position: absolute;
@@ -529,21 +478,19 @@ window.__ModuleLoader__.load({
       [data-tokscale-usage] .tu-report[aria-busy='true'] > * { opacity: .86; transition-delay: 350ms; }
       @keyframes tu-ping { from { transform: scale(1); opacity: .55; } to { transform: scale(2.5); opacity: 0; } }
       [data-tokscale-usage] .tu-live { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--tu-accent); display: inline-block; flex-shrink: 0; }
-      [data-tokscale-usage] .tu-live::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: tu-ping 1.6s var(--tu-ease) infinite; }
-
-      /* Panoramic Bento Puzzle Grid & Interactive Tiles */
+      [data-tokscale-usage] .tu-live::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; will-change: transform, opacity; animation: tu-ping 1.6s var(--tu-ease) infinite; }
       [data-tokscale-usage] .tu-kpis { display: grid; grid-template-columns: minmax(0, 1.26fr) minmax(0, 1.2fr) repeat(4, minmax(0, .94fr)); gap: var(--tu-sp-4); align-items: stretch; }
-      [data-tokscale-usage] .tu-kpi { text-align: left; padding: var(--tu-sp-4) var(--tu-sp-5); display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; min-height: 96px; container-type: inline-size; cursor: pointer; transition: border-color var(--tu-d1) var(--tu-ease), transform 90ms var(--tu-ease); }
+      [data-tokscale-usage] .tu-kpi { text-align: left; padding: var(--tu-sp-4) var(--tu-sp-5); display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; min-height: 96px; contain: layout style; container-type: inline-size; cursor: pointer; transition: border-color var(--tu-d1) var(--tu-ease), transform 90ms var(--tu-ease); }
       [data-tokscale-usage] .tu-kpi:hover { border-color: var(--tu-line-strong); }
       [data-tokscale-usage] .tu-kpi:active { transform: scale(.985); }
       [data-tokscale-usage] .tu-kpi-hero { box-shadow: var(--tu-shadow-1), inset 0 2px 0 var(--tu-accent); }
       [data-tokscale-usage] .tu-summary { display: grid; grid-template-columns: minmax(0, 1.54fr) minmax(0, 1fr); gap: var(--tu-sp-4); align-items: stretch; }
-      [data-tokscale-usage] .tu-tri { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.02fr) minmax(0, 1.24fr); gap: var(--tu-sp-4); align-items: stretch; content-visibility: auto; contain-intrinsic-size: auto none auto 320px; }
-      [data-tokscale-usage] .tu-deep { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: var(--tu-sp-4); align-items: stretch; content-visibility: auto; contain-intrinsic-size: auto none auto 280px; }
-      [data-tokscale-usage] .tu-deep-single { display: grid; grid-template-columns: minmax(0, 1fr); content-visibility: auto; contain-intrinsic-size: auto none auto 260px; }
+      [data-tokscale-usage] .tu-tri { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.02fr) minmax(0, 1.24fr); gap: var(--tu-sp-4); align-items: stretch; content-visibility: auto; contain-intrinsic-size: auto 320px; }
+      [data-tokscale-usage] .tu-deep { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: var(--tu-sp-4); align-items: stretch; content-visibility: auto; contain-intrinsic-size: auto 280px; }
+      [data-tokscale-usage] .tu-deep-single { display: grid; grid-template-columns: minmax(0, 1fr); content-visibility: auto; contain-intrinsic-size: auto 260px; }
       [data-tokscale-usage] .tu-bento-card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--tu-sp-4); height: 100%; box-sizing: border-box; }
-      [data-tokscale-usage] .tu-tasks-sec { content-visibility: auto; contain-intrinsic-size: auto none auto 320px; }
-      [data-tokscale-usage] .tu-cal-sec { content-visibility: auto; contain-intrinsic-size: auto none auto 245px; }
+      [data-tokscale-usage] .tu-tasks-sec { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+      [data-tokscale-usage] .tu-cal-sec { content-visibility: auto; contain-intrinsic-size: auto 245px; }
       @supports not (content-visibility: auto) {
         [data-tokscale-usage] .tu-tri, [data-tokscale-usage] .tu-deep, [data-tokscale-usage] .tu-deep-single, [data-tokscale-usage] .tu-tasks-sec, [data-tokscale-usage] .tu-cal-sec {
           contain: layout style paint;
@@ -654,8 +601,11 @@ window.__ModuleLoader__.load({
       @media (prefers-reduced-motion: reduce) {
         [data-tokscale-usage] *, [data-tokscale-usage] *::before, [data-tokscale-usage] *::after {
           animation-duration: .01ms !important;
+          animation-delay: 0s !important;
           animation-iteration-count: 1 !important;
           transition-duration: .01ms !important;
+          transition-delay: 0s !important;
+          scroll-behavior: auto !important;
         }
       }
     `;
@@ -740,10 +690,7 @@ window.__ModuleLoader__.load({
       gemini: 'Gemini CLI',
     };
 
-    const dot = color => h('span', {
-      'aria-hidden': true,
-      style: { display: 'inline-block', width: 8, height: 8, background: color, marginRight: 6, borderRadius: '50%', flexShrink: 0 },
-    });
+    const dot = color => h('span', { 'aria-hidden': true, className: 'tu-dot', style: { background: color } });
     const optionValue = x => (typeof x === 'string' ? x : String(x?.id ?? x?.value ?? x?.client ?? x?.model ?? x?.name ?? ''));
     const optionLabel = x => (typeof x === 'string' ? x : String(x?.label ?? x?.name ?? x?.model ?? x?.client ?? x?.id ?? x?.value ?? ''));
     const distinct = xs => [...new Map(xs.filter(x => optionValue(x) && optionValue(x) !== 'all').map(x => [optionValue(x), x])).values()];
@@ -869,11 +816,11 @@ window.__ModuleLoader__.load({
     function useElementWidth(fallback = 660) {
       const [el, setEl] = useState(null);
       const [width, setWidth] = useState(fallback);
-      useEffect(() => {
+      useIsoLayoutEffect(() => {
         if (!el) return undefined;
         const measure = raw => {
           const nw = Math.round(Number(raw) || 0);
-          if (nw > 120) setWidth(prev => (Math.abs(nw - prev) >= 1 ? nw : prev));
+          if (nw > 120) setWidth(prev => (Math.abs(nw - prev) >= 4 ? nw : prev));
         };
         if (typeof el.getBoundingClientRect === 'function') {
           measure(el.getBoundingClientRect().width);
@@ -933,22 +880,38 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const el = rootRef.current;
         if (!el) return undefined;
+        let lastMode = '';
+        let pendingRaf = 0;
+        let pendingMicro = false;
         const sync = () => {
+          pendingRaf = 0;
+          pendingMicro = false;
           const mode = manualOverride === 'light' || manualOverride === 'dark' ? manualOverride : detectHostTheme(el);
+          if (mode === lastMode) return;
+          lastMode = mode;
           el.setAttribute('data-tu-theme', mode);
           el.style.colorScheme = mode;
         };
+        const scheduleSync = () => {
+          if (typeof requestAnimationFrame === 'function') {
+            if (!pendingRaf) pendingRaf = requestAnimationFrame(sync);
+          } else if (!pendingMicro) {
+            pendingMicro = true;
+            Promise.resolve().then(sync);
+          }
+        };
         sync();
         const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
-        mq?.addEventListener?.('change', sync);
+        mq?.addEventListener?.('change', scheduleSync);
         let mo = null;
         if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
-          mo = new MutationObserver(sync);
+          mo = new MutationObserver(scheduleSync);
           if (document.documentElement) mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-color-mode'] });
           if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-color-mode'] });
         }
         return () => {
-          mq?.removeEventListener?.('change', sync);
+          if (pendingRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pendingRaf);
+          mq?.removeEventListener?.('change', scheduleSync);
           mo?.disconnect?.();
         };
       }, [rootRef, manualOverride]);
@@ -961,13 +924,16 @@ window.__ModuleLoader__.load({
 
     const AnimatedNumber = memo(function AnimatedNumber({ value, format, duration = 420 }) {
       const ref = useRef(null);
-      const shownRef = useRef(null);
+      const curValRef = useRef(value);
       useIsoLayoutEffect(() => {
         const el = ref.current;
-        const from = shownRef.current;
-        shownRef.current = value;
-        if (!el || typeof requestAnimationFrame !== 'function') return undefined;
+        const from = curValRef.current;
+        if (!el || typeof requestAnimationFrame !== 'function') {
+          curValRef.current = value;
+          return undefined;
+        }
         if (!Number.isFinite(from) || !Number.isFinite(value) || from === value || REDUCED_MOTION.matches) {
+          curValRef.current = value;
           el.textContent = format(value);
           return undefined;
         }
@@ -979,9 +945,10 @@ window.__ModuleLoader__.load({
           const p = Math.min(1, (ts - t0) / duration);
           const eased = 1 - Math.pow(1 - p, 3);
           const cur = from + (value - from) * eased;
+          curValRef.current = cur;
           el.textContent = format(cur);
           if (p < 1) raf = requestAnimationFrame(tick);
-          else el.textContent = format(value);
+          else { curValRef.current = value; el.textContent = format(value); }
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
@@ -1013,7 +980,7 @@ window.__ModuleLoader__.load({
       return h('div', {
         className: 'tu-collapse',
         'data-open': open ? 'true' : 'false',
-        onTransitionEnd: e => { if (!open && e.propertyName === 'grid-template-rows') setKeep(false); },
+        onTransitionEnd: e => { if (!open && e.propertyName === 'opacity') setKeep(false); },
       }, h('div', null, children));
     }
 
@@ -1034,18 +1001,15 @@ window.__ModuleLoader__.load({
         : kind === 'tokens' && Number.isFinite(deltaInfo?.prevTokens)
           ? ` (${compact(deltaInfo.prevTokens)})`
           : '';
-      const exclNote = deltaInfo?.partial && deltaInfo.excludedClients?.length
-        ? t(` · 已排除未完成引擎: ${deltaInfo.excludedClients.join(', ')}`, ` · excluded incomplete: ${deltaInfo.excludedClients.join(', ')}`)
-        : '';
       const intradayNote = deltaInfo?.intraday ? t('（今日截至当前 vs 昨日全天）', ' (intraday vs full yesterday)') : '';
-      const tip = t(`对比 ${prevWindow}${prevDetail}${intradayNote}${exclNote}`, `Change vs ${prevWindow}${prevDetail}${intradayNote}${exclNote}`);
+      const tip = t(`对比 ${prevWindow}${prevDetail}${intradayNote}`, `Change vs ${prevWindow}${prevDetail}${intradayNote}`);
 
       if (Math.abs(pctVal) < 0.005) {
         return h('span', { title: tip, className: 'tu-num', style: { fontSize: 'var(--tu-fs-2xs)', padding: '1px 6px', borderRadius: 999, background: C.panel2, color: C.muted } }, '0.0%');
       }
       const up = pctVal > 0;
       const baseCol = deltaInfo?.intraday ? C.accent : (up ? C.warn : C.ok);
-      const txt = (up ? '▲ +' : '▼ ') + Math.min(999, Math.abs(pctVal * 100)).toFixed(1) + '%' + (deltaInfo?.partial ? '*' : '');
+      const txt = (up ? '▲ +' : '▼ ') + Math.min(999, Math.abs(pctVal * 100)).toFixed(1) + '%';
       return h('span', {
         title: tip,
         className: 'tu-num',
@@ -1193,8 +1157,24 @@ window.__ModuleLoader__.load({
           id: 'speed',
           name: t('解码吞吐 & 首字时延', 'Throughput & TTFT'),
           valNode: h('span', { className: 'tu-num' }, Number.isFinite(avgTps) ? tpsFmt(avgTps) : '—'),
+          valTitle: (() => {
+            const parts = [];
+            if (Number.isFinite(tp?.decodeTokensPerSec)) {
+              parts.push(t(`纯解码（已扣 TTFT）: ${tpsFmt(tp.decodeTokensPerSec)}`, `Decode (excl. TTFT): ${tpsFmt(tp.decodeTokensPerSec)}`));
+            }
+            if (Number.isFinite(tp?.engineTokensPerSec)) {
+              parts.push(t(`端到端（含 TTFT，已剔除工具耗时）: ${tpsFmt(tp.engineTokensPerSec)}`, `E2E (incl. TTFT, excl. tools): ${tpsFmt(tp.engineTokensPerSec)}`));
+            }
+            if (Number.isFinite(tp?.avgTtftMs)) {
+              parts.push(`TTFT ${(tp.avgTtftMs / 1000).toFixed(2)}s`);
+            }
+            return parts.join(' · ') || undefined;
+          })(),
           sub: [
             Number.isFinite(tp?.avgTtftMs) ? `TTFT ${(tp.avgTtftMs / 1000).toFixed(1)}s` : null,
+            (Number.isFinite(tp?.decodeTokensPerSec) && Number.isFinite(tp?.engineTokensPerSec))
+              ? t(`端到端 ${Math.round(tp.engineTokensPerSec)} t/s`, `E2E ${Math.round(tp.engineTokensPerSec)} t/s`)
+              : null,
             wallMs > 0 ? t(`活跃时长 ${durFmt(wallMs)}`, `Active ${durFmt(wallMs)}`) : null,
           ].filter(Boolean).join(' · ') || t('等待计时样本', 'Awaiting timing samples'),
         },
@@ -1247,7 +1227,7 @@ window.__ModuleLoader__.load({
         },
       },
       h('div', { style: { fontSize: 'var(--tu-fs-xs)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 } },
-        h('strong', { style: { color: ink(C.warn, 76) } }, t('部分引擎扫描未完成 · 已启用会话日志即时兜底', 'Partial scan · showing live session-log fallback')),
+        h('strong', { style: { color: 'var(--tu-warn-ink)' } }, t('部分引擎扫描未完成 · 已启用会话日志即时兜底', 'Partial scan · showing live session-log fallback')),
         h('span', { style: { color: C.muted } },
           t(`已从本地日志捕获 ${fallback.sessionCount} 个活跃会话（跨天会话累计 ≈ ${compact(fallback.totalTokens)} tokens，非单日增量）`,
             `Captured ${fallback.sessionCount} active sessions (multi-day session cumulative ≈ ${compact(fallback.totalTokens)} tokens, not single-day total)`))),
@@ -1296,17 +1276,26 @@ window.__ModuleLoader__.load({
       const pinnedIdx = useHoverSelector(hover, s => s.pinnedIdx);
       const hoverDate = useHoverSelector(hover, s => s.date);
       const pinnedDate = useHoverSelector(hover, s => s.pinnedDate);
-      const effDate = pinnedDate || hoverDate;
-      const effIdx = pinnedIdx != null ? pinnedIdx : idx;
-      const activeIndex = effIdx != null && chartItems[effIdx]
-        ? effIdx
-        : (effDate && !showHourly ? chartItems.findIndex(d => d.date === effDate) : -1);
+      const pinnedDateIdx = (!showHourly && pinnedDate) ? chartItems.findIndex(d => d.date === pinnedDate) : -1;
+      const activeIndex = pinnedIdx != null && chartItems[pinnedIdx]
+        ? pinnedIdx
+        : (pinnedDateIdx >= 0
+            ? pinnedDateIdx
+            : (idx != null && chartItems[idx]
+                ? idx
+                : (hoverDate && !showHourly ? chartItems.findIndex(d => d.date === hoverDate) : -1)));
       const item = activeIndex >= 0 ? chartItems[activeIndex] : null;
-      const isPinned = pinnedIdx != null || Boolean(pinnedDate && !showHourly && activeIndex >= 0);
+      const isPinned = (pinnedIdx != null && activeIndex === pinnedIdx) || (pinnedDateIdx >= 0 && activeIndex === pinnedDateIdx);
       const x = item ? Math.round(xAt(activeIndex)) : 0;
       const tipW = 248;
       const tx = Math.max(4, Math.min(Math.max(4, W - tipW - 4), x > W * 0.58 ? x - tipW - 14 : x + 14));
       const isMultiDayBucket = Boolean(item?.sinceDate && item?.untilDate && item.sinceDate !== item.untilDate);
+      const byClientEntries = item?.byClient && typeof item.byClient === 'object'
+        ? Object.entries(item.byClient)
+            .filter(([cn, cv]) => (Number(cv) || 0) > 0 && (mode === 'hourly' || !hiddenSet.has(cn)))
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 4)
+        : EMPTY;
 
       return h(React.Fragment, null,
         h('div', {
@@ -1321,7 +1310,7 @@ window.__ModuleLoader__.load({
         h('div', {
           className: 'tu-tip',
           role: 'tooltip',
-          'aria-live': 'polite',
+          'aria-live': isPinned ? 'polite' : undefined,
           style: { transform: `translate3d(${tx}px, 0, 0)`, opacity: item ? 1 : 0 },
         },
         item
@@ -1331,22 +1320,18 @@ window.__ModuleLoader__.load({
                 valUnit(compact(item.visibleTokens ?? item.totalTokens), 'tok')),
               h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '2px 8px', color: C.muted, fontSize: 'var(--tu-fs-2xs)' } },
                 Number.isFinite(item.visibleCost ?? item.cost) && (item.visibleCost ?? item.cost) > 0
-                  ? h('span', { className: 'tu-num', style: { color: ink(C.spend, 76), fontWeight: 600 } }, cost(item.visibleCost ?? item.cost))
+                  ? h('span', { className: 'tu-num', style: { color: 'var(--tu-spend-ink)', fontWeight: 600 } }, cost(item.visibleCost ?? item.cost))
                   : null,
                 mode === 'cumulative' && Number.isFinite(item.cumCost)
                   ? h('span', { className: 'tu-num' }, `${t('累计', 'Cum')} ${shortCost(item.cumCost)}`)
                   : null,
-                mode === 'cacheHit' && Number.isFinite(item.hitRate)
+                mode === 'cacheHit' && item.hasPromptData && Number.isFinite(item.hitRate)
                   ? h('span', { className: 'tu-num', style: { color: ink(TOKEN_COLORS.cacheRead, 74) } }, `${t('命中', 'Hit')} ${pct(item.hitRate)}`)
                   : null,
                 item.messages ? h('span', { className: 'tu-num' }, `${num(item.messages)} msgs`) : null),
-              item.byClient && !showHourly
+              byClientEntries.length > 0
                 ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '2px 8px', fontSize: 'var(--tu-fs-2xs)', borderTop: '1px solid ' + C.border, paddingTop: 3 } },
-                    ...Object.entries(item.byClient)
-                      .filter(([cn]) => !hiddenSet.has(cn))
-                      .sort((a, b) => b[1] - a[1])
-                      .slice(0, 4)
-                      .map(([cn, cv]) => h('span', { key: cn, className: 'tu-num' }, dot(clientColorMap.get(cn) || colorForAgent(cn)), `${cn} ${compact(cv)}`)))
+                    ...byClientEntries.map(([cn, cv]) => h('span', { key: cn, className: 'tu-num' }, dot(clientColorMap.get(cn) || colorForAgent(cn)), `${cn} ${compact(cv)}`)))
                 : null,
               !showHourly && item.date
                 ? h('div', { style: { fontSize: 'var(--tu-fs-2xs)', color: C.ink3, paddingTop: 2 } },
@@ -1367,6 +1352,7 @@ window.__ModuleLoader__.load({
         dt.setUTCDate(dt.getUTCDate() - shift);
         return dt.toISOString().slice(0, 10);
       };
+      const spansMultiYear = rows.length >= 2 && String(rows[0]?.date || '').slice(0, 4) !== String(rows[rows.length - 1]?.date || '').slice(0, 4);
       for (const d of rows) {
         if (!d?.date) continue;
         const key = granularity === 'month' ? d.date.slice(0, 7) : weekKeyOf(d.date);
@@ -1376,7 +1362,7 @@ window.__ModuleLoader__.load({
             date: key,
             sinceDate: d.date,
             untilDate: d.date,
-            axisLabel: granularity === 'month' ? key : key.slice(5),
+            axisLabel: granularity === 'month' ? key : (spansMultiYear ? key.slice(2) : key.slice(5)),
             displayDate: key,
             totalTokens: 0,
             input: 0,
@@ -1451,26 +1437,42 @@ window.__ModuleLoader__.load({
       const [hiddenAgents, setHiddenAgents] = useState(() => []);
       const [boxRef, W] = useElementWidth(660);
       const rafRef = useRef(0);
-      const latestHoverIdxRef = useRef(null);
+      const plotRectRef = useRef(null);
+      const latestClientXRef = useRef(null);
+      const latestTargetRef = useRef(null);
+
+      useEffect(() => {
+        plotRectRef.current = null;
+      }, [W]);
+
+      useEffect(() => () => {
+        if (rafRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = 0;
+        }
+      }, []);
 
       useEffect(() => {
         if (requestedMode && requestedMode.mode) setMode(requestedMode.mode);
       }, [requestedMode]);
 
-      // Clear local pinned slot whenever chart dataset or mode changes
+      // Clear local pinned slot/date whenever chart dataset or mode changes
       useEffect(() => {
-        if (hover.get().pinnedIdx != null) hover.set({ pinnedIdx: null, idx: null });
+        const st = hover.get();
+        if (st.pinnedIdx != null || st.pinnedDate) hover.set({ pinnedIdx: null, idx: null, pinnedDate: null });
       }, [daily, hourly, mode, granularity, zoom, hover]);
 
       const hasHourly = Array.isArray(hourly) && hourly.some(x => (x?.totalTokens || 0) > 0);
       const effMode = mode === 'auto'
         ? (isSingleDayWindow && hasHourly ? 'hourly' : 'stacked')
-        : (mode === 'hourly' && !hourly.length ? 'stacked' : mode);
-      const showHourly = effMode === 'hourly' && hourly.length > 0;
-      const isSingleDaySummaryOnly = Boolean(isSingleDayWindow && !showHourly && daily.length <= 1);
-      const canAggregate = !showHourly && !isSingleDayWindow && daily.length >= 2;
+        : (mode === 'hourly' && !hasHourly ? 'stacked' : mode);
+      // Single-day windows with hourly buckets run all chart modes (24h curve, Agent stacked, cumulative, cacheHit) on 00:00-23:00
+      const useHourlySeries = hasHourly && (effMode === 'hourly' || isSingleDayWindow);
+      const isHourlyCurve = effMode === 'hourly' && hasHourly;
+      const isSingleDaySummaryOnly = Boolean(isSingleDayWindow && !hasHourly && daily.length <= 1);
+      const canAggregate = !useHourlySeries && !isSingleDayWindow && daily.length >= 2;
       const effGranularity = canAggregate ? granularity : 'day';
-      const canZoom = !showHourly && !isSingleDayWindow && effGranularity === 'day' && daily.length > 60;
+      const canZoom = !useHourlySeries && !isSingleDayWindow && effGranularity === 'day' && daily.length > 60;
       const baseDaily = useMemo(() => {
         if (effGranularity !== 'day') return aggregateDailySeries(daily, effGranularity);
         return canZoom && zoom === 'recent60' ? daily.slice(-60) : daily;
@@ -1481,14 +1483,16 @@ window.__ModuleLoader__.load({
         setHiddenAgents(prev => prev.includes(name) ? prev.filter(x => x !== name) : [...prev, name]);
       };
 
-      const enrichedDaily = useMemo(() => {
+      const rawSeries = useHourlySeries ? hourly : baseDaily;
+      const enrichedSeries = useMemo(() => {
         let cumCost = 0;
         let cumTokens = 0;
-        const withVisible = baseDaily.map(d => {
-          const byClientRaw = d.byClient && typeof d.byClient === 'object' ? d.byClient : null;
+        const applyHidden = !isHourlyCurve && hiddenSet.size > 0;
+        const withVisible = rawSeries.map(d => {
+          const byClientRaw = d.byClient && typeof d.byClient === 'object' && Object.keys(d.byClient).length > 0 ? d.byClient : null;
           let visibleTok = d.totalTokens || 0;
           let visibleRatio = 1;
-          if (byClientRaw && hiddenSet.size > 0) {
+          if (byClientRaw && applyHidden) {
             visibleTok = Object.entries(byClientRaw).reduce((s, [cn, cv]) => s + (hiddenSet.has(cn) ? 0 : (Number(cv) || 0)), 0);
             visibleRatio = (d.totalTokens || 0) > 0 ? visibleTok / d.totalTokens : 0;
           }
@@ -1500,9 +1504,11 @@ window.__ModuleLoader__.load({
           cumCost += d.visibleCost;
           cumTokens += d.visibleTokens;
           let maSum = 0, maCnt = 0;
-          for (let k = Math.max(0, idx - 6); k <= idx; k++) {
-            maSum += withVisible[k].visibleTokens || 0;
-            maCnt++;
+          if (!useHourlySeries) {
+            for (let k = Math.max(0, idx - 6); k <= idx; k++) {
+              maSum += withVisible[k].visibleTokens || 0;
+              maCnt++;
+            }
           }
           const promptSide = (d.input || 0) + (d.cacheRead || 0) + (d.cacheWrite || 0);
           const hitRate = promptSide > 0 ? (d.cacheRead || 0) / promptSide : 0;
@@ -1512,12 +1518,125 @@ window.__ModuleLoader__.load({
             cumCost,
             cumTokens,
             hitRate,
+            hasPromptData: promptSide > 0,
           };
         });
-      }, [baseDaily, hiddenSet]);
+      }, [rawSeries, hiddenSet, useHourlySeries, isHourlyCurve]);
 
-      const chartItems = showHourly ? hourly : enrichedDaily;
+      const chartItems = enrichedSeries;
       const nPts = chartItems.length;
+      const isDenseSeries = nPts > 45;
+
+      const chartGeom = useMemo(() => {
+        if (!nPts || isSingleDaySummaryOnly) return null;
+        let maxSubLaneCost = 0;
+        if (effMode === 'stacked' || isHourlyCurve) {
+          for (let i = 0; i < nPts; i++) {
+            const v = (isHourlyCurve ? chartItems[i].cost : chartItems[i].visibleCost) || 0;
+            if (v > maxSubLaneCost) maxSubLaneCost = v;
+          }
+        }
+        const hasSpendSubLane = maxSubLaneCost > 0;
+        const H = hasSpendSubLane ? 214 : 184;
+        const padL = 52, padR = 16, padT = 14, padB = 22;
+        const plotW = Math.max(120, W - padL - padR);
+        const totalPlotH = H - padT - padB;
+        const subGap = hasSpendSubLane ? 12 : 0;
+        const subH = hasSpendSubLane ? 34 : 0;
+        const mainH = totalPlotH - subGap - subH;
+        const mainBaseY = padT + mainH;
+        const subTopY = mainBaseY + subGap;
+        const subBaseY = subTopY + subH;
+
+        const hasProjection = !useHourlySeries && effMode === 'cumulative' && hiddenSet.size === 0 && monthlyProjection?.projectedCost > 0 && monthlyProjection.daysInMonth > monthlyProjection.daysElapsed;
+        const totalSlots = hasProjection ? Math.max(nPts + 1, monthlyProjection.daysInMonth) : nPts;
+        const slotW = plotW / totalSlots;
+        const xAt = i => padL + (i + 0.5) * slotW;
+        const barW = Math.min(28, Math.max(3.5, slotW * 0.66));
+
+        let rawPrimaryMax = 1;
+        if (isHourlyCurve) {
+          for (let i = 0; i < nPts; i++) {
+            const v = chartItems[i].totalTokens || 0;
+            if (v > rawPrimaryMax) rawPrimaryMax = v;
+          }
+        } else if (effMode === 'cumulative') {
+          const lastCum = chartItems[chartItems.length - 1]?.cumCost || 0;
+          rawPrimaryMax = Math.max(lastCum, hasProjection ? monthlyProjection.projectedCost : 0, 0.01);
+        } else if (effMode === 'cacheHit') {
+          rawPrimaryMax = 1;
+        } else {
+          for (let i = 0; i < chartItems.length; i++) {
+            const d = chartItems[i];
+            const v = useHourlySeries ? (d.visibleTokens || 0) : Math.max(d.visibleTokens || 0, d.ma7Tokens || 0);
+            if (v > rawPrimaryMax) rawPrimaryMax = v;
+          }
+        }
+
+        const yAxis = effMode === 'cacheHit' ? computeCacheHitAxis(chartItems) : niceAxis(rawPrimaryMax, 4);
+        const yMin = yAxis.min || 0;
+        const ySpan = (yAxis.max - yMin) || 1;
+        const yAt = v => padT + mainH - Math.max(0, Math.min(1, (v - yMin) / ySpan)) * mainH;
+
+        const spendAxis = hasSpendSubLane ? niceAxis(maxSubLaneCost, 2) : null;
+        const ySpendAt = v => subTopY + subH - Math.max(0, Math.min(1, v / (spendAxis?.max || 1))) * subH;
+
+        const toPathD = (arr, yGetter) => arr.length >= 2
+          ? 'M ' + arr.map((d, i) => `${xAt(i).toFixed(1)} ${yGetter(d).toFixed(1)}`).join(' L ')
+          : '';
+
+        const intradayPts = isHourlyCurve ? chartItems.map((d, i) => ({ x: xAt(i), y: yAt(d.totalTokens || 0), v: d.totalTokens || 0, hour: d.hour, cost: d.cost || 0 })) : EMPTY;
+        const intradayCurve = isHourlyCurve ? buildSmoothCurve(intradayPts, mainBaseY) : null;
+        const peakHourPt = isHourlyCurve
+          ? intradayPts.reduce((pk, p) => (!pk || p.v > pk.v ? p : pk), null)
+          : null;
+
+        const spendCurve = hasSpendSubLane
+          ? buildSmoothCurve(chartItems.map((d, i) => ({ x: xAt(i), y: ySpendAt((isHourlyCurve ? d.cost : d.visibleCost) || 0) })), subBaseY)
+          : null;
+
+        const maPathD = !useHourlySeries && effMode === 'stacked' && nPts >= 3 ? toPathD(chartItems, d => yAt(d.ma7Tokens || 0)) : '';
+        const cumCurve = effMode === 'cumulative'
+          ? buildSmoothCurve(chartItems.map((d, i) => ({ x: xAt(i), y: yAt(d.cumCost || 0) })), mainBaseY)
+          : null;
+        const projPathD = hasProjection && nPts >= 1
+          ? `M ${xAt(nPts - 1).toFixed(1)} ${yAt(chartItems[nPts - 1].cumCost || 0).toFixed(1)} L ${xAt(totalSlots - 1).toFixed(1)} ${yAt(monthlyProjection.projectedCost).toFixed(1)}`
+          : '';
+        const hitPts = effMode === 'cacheHit'
+          ? chartItems
+              .map((d, i) => (d.hasPromptData ? { x: xAt(i), y: yAt(d.hitRate || 0), key: d.date || d.hour || i } : null))
+              .filter(Boolean)
+          : EMPTY;
+        const hitCurve = effMode === 'cacheHit' && hitPts.length >= 2
+          ? buildSmoothCurve(hitPts, mainBaseY)
+          : null;
+
+        const xTickIndices = (() => {
+          if (nPts <= 1) return nPts === 1 ? [0] : [];
+          if (useHourlySeries && nPts === 24) return [0, 4, 8, 12, 16, 20, 23];
+          const minGapPx = effGranularity === 'month' ? 64 : 52;
+          if (nPts <= 7 && slotW >= minGapPx) return chartItems.map((_, i) => i);
+          const maxTicks = Math.max(2, Math.min(7, Math.floor(plotW / minGapPx) + 1));
+          const step = Math.max(1, Math.ceil((nPts - 1) / (maxTicks - 1)));
+          const list = [];
+          for (let i = 0; i < nPts; i += step) list.push(i);
+          const last = nPts - 1;
+          if (list[list.length - 1] !== last) {
+            if (list.length > 1 && (xAt(last) - xAt(list[list.length - 1])) < minGapPx) {
+              list[list.length - 1] = last;
+            } else {
+              list.push(last);
+            }
+          }
+          return list;
+        })();
+
+        return {
+          hasSpendSubLane, H, padL, padR, padT, padB, plotW, totalPlotH, subTopY, subBaseY, mainH, mainBaseY,
+          hasProjection, totalSlots, xAt, barW, yAxis, yMin, ySpan, yAt, spendAxis,
+          intradayPts, intradayCurve, peakHourPt, spendCurve, maPathD, cumCurve, projPathD, hitPts, hitCurve, xTickIndices,
+        };
+      }, [chartItems, nPts, isSingleDaySummaryOnly, useHourlySeries, isHourlyCurve, effMode, effGranularity, hiddenSet, monthlyProjection, W]);
 
       let body;
       if (!nPts) {
@@ -1528,7 +1647,7 @@ window.__ModuleLoader__.load({
             : null);
       } else if (isSingleDaySummaryOnly) {
         // Single-day fallback without sub-hour buckets: render a proportional ring & meter breakdown (NEVER a lonely 1-bar histogram!)
-        const dayObj = enrichedDaily[0] || { date: meta?.sinceDate || '', totalTokens: m?.totalTokens || 0, cost: m?.cost || 0, messages: m?.messages || 0, byClient: {} };
+        const dayObj = enrichedSeries[0] || { date: meta?.sinceDate || '', totalTokens: m?.totalTokens || 0, cost: m?.cost || 0, messages: m?.messages || 0, byClient: {} };
         const clientRows = dayObj.byClient && Object.keys(dayObj.byClient).length > 0
           ? Object.entries(dayObj.byClient).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
           : [];
@@ -1574,6 +1693,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'tu-meter tu-meter--md' },
             ...[
               [dayObj.cacheRead ?? m?.cacheRead ?? 0, TOKEN_COLORS.cacheRead],
+              [dayObj.cacheWrite ?? m?.cacheWrite ?? 0, TOKEN_COLORS.cacheWrite],
               [dayObj.input ?? m?.input ?? 0, TOKEN_COLORS.input],
               [dayObj.output ?? m?.output ?? 0, TOKEN_COLORS.output],
               [dayObj.reasoning ?? m?.reasoning ?? 0, TOKEN_COLORS.reasoning],
@@ -1583,108 +1703,45 @@ window.__ModuleLoader__.load({
             genTok > 0 ? h('span', { className: 'tu-num' }, dot(TOKEN_COLORS.output), `${t('生成解码', 'Generated')} ${compact(genTok)}`) : null,
             ...clientRows.slice(0, 4).map(([cn, cv]) => h('span', { key: cn, className: 'tu-num' }, dot(clientColorMap.get(cn) || colorForAgent(cn)), `${cn} ${compact(cv)}`)))));
       } else {
-        const maxSubLaneCost = (effMode === 'stacked' || showHourly)
-          ? Math.max(...chartItems.map(d => (showHourly ? d.cost : d.visibleCost) || 0), 0)
-          : 0;
-        const hasSpendSubLane = maxSubLaneCost > 0;
-        const H = hasSpendSubLane ? 214 : 184;
-        const padL = 52, padR = 16, padT = 14, padB = 22;
-        const plotW = Math.max(120, W - padL - padR);
-        const totalPlotH = H - padT - padB;
-        const subGap = hasSpendSubLane ? 12 : 0;
-        const subH = hasSpendSubLane ? 34 : 0;
-        const mainH = totalPlotH - subGap - subH;
-        const mainBaseY = padT + mainH;
-        const subTopY = mainBaseY + subGap;
-        const subBaseY = subTopY + subH;
-
-        const hasProjection = !showHourly && effMode === 'cumulative' && hiddenSet.size === 0 && monthlyProjection?.projectedCost > 0 && monthlyProjection.daysInMonth > monthlyProjection.daysElapsed;
-        const totalSlots = hasProjection ? Math.max(nPts + 1, monthlyProjection.daysInMonth) : nPts;
-        const slotW = plotW / totalSlots;
-        const xAt = i => padL + (i + 0.5) * slotW;
-        const barW = Math.min(28, Math.max(3.5, slotW * 0.66));
-
-        const rawPrimaryMax = (() => {
-          if (showHourly) return Math.max(...chartItems.map(d => d.totalTokens || 0), 1);
-          if (effMode === 'cumulative') {
-            const lastCum = enrichedDaily[enrichedDaily.length - 1]?.cumCost || 0;
-            return Math.max(lastCum, hasProjection ? monthlyProjection.projectedCost : 0, 0.01);
-          }
-          if (effMode === 'cacheHit') return 1;
-          return Math.max(...enrichedDaily.map(d => Math.max(d.visibleTokens || 0, d.ma7Tokens || 0)), 1);
-        })();
-
-        const yAxis = effMode === 'cacheHit' ? computeCacheHitAxis(enrichedDaily) : niceAxis(rawPrimaryMax, 4);
-        const yMin = yAxis.min || 0;
-        const ySpan = (yAxis.max - yMin) || 1;
-        const yAt = v => padT + mainH - Math.max(0, Math.min(1, (v - yMin) / ySpan)) * mainH;
-
-        const spendAxis = hasSpendSubLane ? niceAxis(maxSubLaneCost, 2) : null;
-        const ySpendAt = v => subTopY + subH - Math.max(0, Math.min(1, v / (spendAxis?.max || 1))) * subH;
-
-        const toPathD = (arr, yGetter) => arr.length >= 2
-          ? 'M ' + arr.map((d, i) => `${xAt(i).toFixed(1)} ${yGetter(d).toFixed(1)}`).join(' L ')
-          : '';
-
-        // Smooth spline curve for 24h intraday (no bar histogram on single-day!) & synchronized Spend Sub-Lane
-        const intradayPts = showHourly ? chartItems.map((d, i) => ({ x: xAt(i), y: yAt(d.totalTokens || 0), v: d.totalTokens || 0, hour: d.hour, cost: d.cost || 0 })) : EMPTY;
-        const intradayCurve = showHourly ? buildSmoothCurve(intradayPts, mainBaseY) : null;
-        const peakHourPt = showHourly
-          ? intradayPts.reduce((pk, p) => (!pk || p.v > pk.v ? p : pk), null)
-          : null;
-
-        const spendCurve = hasSpendSubLane
-          ? buildSmoothCurve(chartItems.map((d, i) => ({ x: xAt(i), y: ySpendAt((showHourly ? d.cost : d.visibleCost) || 0) })), subBaseY)
-          : null;
-
-        const maPathD = !showHourly && effMode === 'stacked' && nPts >= 3 ? toPathD(enrichedDaily, d => yAt(d.ma7Tokens || 0)) : '';
-        const cumCurve = !showHourly && effMode === 'cumulative'
-          ? buildSmoothCurve(enrichedDaily.map((d, i) => ({ x: xAt(i), y: yAt(d.cumCost || 0) })), mainBaseY)
-          : null;
-        const projPathD = hasProjection && nPts >= 1
-          ? `M ${xAt(nPts - 1).toFixed(1)} ${yAt(enrichedDaily[nPts - 1].cumCost || 0).toFixed(1)} L ${xAt(totalSlots - 1).toFixed(1)} ${yAt(monthlyProjection.projectedCost).toFixed(1)}`
-          : '';
-        const hitCurve = !showHourly && effMode === 'cacheHit'
-          ? buildSmoothCurve(enrichedDaily.map((d, i) => ({ x: xAt(i), y: yAt(d.hitRate || 0) })), mainBaseY)
-          : null;
-
-        const xTickIndices = (() => {
-          if (nPts <= 1) return nPts === 1 ? [0] : [];
-          if (showHourly && nPts === 24) return [0, 4, 8, 12, 16, 20, 23];
-          const minGapPx = effGranularity === 'month' ? 64 : 52;
-          if (nPts <= 7 && slotW >= minGapPx) return chartItems.map((_, i) => i);
-          const maxTicks = Math.max(2, Math.min(7, Math.floor(plotW / minGapPx) + 1));
-          const step = Math.max(1, Math.ceil((nPts - 1) / (maxTicks - 1)));
-          const list = [];
-          for (let i = 0; i < nPts; i += step) list.push(i);
-          const last = nPts - 1;
-          if (list[list.length - 1] !== last) {
-            if (list.length > 1 && (xAt(last) - xAt(list[list.length - 1])) < minGapPx) {
-              list[list.length - 1] = last;
-            } else {
-              list.push(last);
-            }
-          }
-          return list;
-        })();
+        const {
+          hasSpendSubLane, H, padL, padR, padT, padB, plotW, totalPlotH, subTopY, subBaseY, mainH, mainBaseY,
+          hasProjection, totalSlots, xAt, barW, yAxis, yMin, ySpan, yAt, spendAxis,
+          intradayPts, intradayCurve, peakHourPt, spendCurve, maPathD, cumCurve, projPathD, hitPts, hitCurve, xTickIndices,
+        } = chartGeom;
 
         // NOTE: e.currentTarget is the plot-area <rect x={padL} width={plotW}>, so rect.left is ALREADY at padL!
-        const slotIndexFromEvent = e => {
-          const rect = e.currentTarget.getBoundingClientRect();
+        const slotIndexFromRect = (clientX, rect) => {
           if (!rect || !rect.width || totalSlots <= 0) return null;
-          const relX = e.clientX - rect.left;
+          const relX = clientX - rect.left;
           if (relX < 0 || relX > rect.width) return null;
           const rawIdx = Math.min(totalSlots - 1, Math.floor((relX / rect.width) * totalSlots));
           return rawIdx >= 0 && rawIdx < nPts ? rawIdx : null;
         };
 
+        const slotIndexFromEvent = e => slotIndexFromRect(e.clientX, e.currentTarget?.getBoundingClientRect?.() || plotRectRef.current);
+
+        const handlePointerEnter = e => {
+          const r = e.currentTarget?.getBoundingClientRect?.();
+          if (r && r.width > 0) plotRectRef.current = { left: r.left, width: r.width };
+        };
+
         const handlePointerMove = e => {
-          if (hover.get().pinnedIdx != null) return;
-          latestHoverIdxRef.current = slotIndexFromEvent(e);
+          const st = hover.get();
+          if (st.pinnedIdx != null || (!useHourlySeries && st.pinnedDate)) return;
+          latestClientXRef.current = e.clientX;
+          latestTargetRef.current = e.currentTarget;
           if (rafRef.current) return;
           const commit = () => {
             rafRef.current = 0;
-            const rawIdx = latestHoverIdxRef.current;
+            let rect = plotRectRef.current;
+            if (!rect || !rect.width) {
+              const r = latestTargetRef.current?.getBoundingClientRect?.();
+              if (r && r.width > 0) {
+                rect = { left: r.left, width: r.width };
+                plotRectRef.current = rect;
+              }
+            }
+            const rawIdx = slotIndexFromRect(latestClientXRef.current, rect);
             hover.set({ idx: rawIdx, date: rawIdx != null ? (chartItems[rawIdx]?.date || null) : null });
           };
           if (typeof requestAnimationFrame === 'function') rafRef.current = requestAnimationFrame(commit);
@@ -1711,7 +1768,7 @@ window.__ModuleLoader__.load({
         };
 
         const handlePointerDoubleClick = e => {
-          if (showHourly) return;
+          if (useHourlySeries) return;
           const idx = slotIndexFromEvent(e);
           if (idx != null && chartItems[idx]?.date) {
             hover.set({ pinnedIdx: null, pinnedDate: null });
@@ -1748,13 +1805,15 @@ window.__ModuleLoader__.load({
             if (hover.get().pinnedIdx == null) hover.set({ idx: null, date: null });
           },
         },
-        h(TrendHoverLayer, { hover, chartItems, xAt, W, mode: effMode, showHourly, hiddenSet, clientColorMap }),
+        h(TrendHoverLayer, { hover, chartItems, xAt, W, mode: effMode, showHourly: useHourlySeries, hiddenSet, clientColorMap }),
         h('svg', {
           width: W,
           height: H,
           viewBox: `0 0 ${W} ${H}`,
           tabIndex: 0,
-          'aria-label': showHourly ? t('24h 分时平滑曲线图', '24h intraday area curve') : t('每日用量趋势图', 'Daily usage trend chart'),
+          'aria-label': useHourlySeries
+            ? (isHourlyCurve ? t('24h 分时平滑曲线图', '24h intraday area curve') : t('24h 分时用量趋势图', '24h intraday usage trend chart'))
+            : t('每日用量趋势图', 'Daily usage trend chart'),
           onKeyDown: handleSvgKeyDown,
           style: { width: '100%', height: H, display: 'block', overflow: 'visible' },
         },
@@ -1780,8 +1839,8 @@ window.__ModuleLoader__.load({
             h('text', { x: padL - 7, y: y + 3.5, textAnchor: 'end', className: 'tu-axis-text tu-num' }, leftLabel));
         }),
 
-        // Mode A: 24h Intraday Smooth Area Curve (replaces vertical bar chart on single-day!)
-        showHourly && intradayCurve
+        // Mode A: 24h Intraday Smooth Area Curve (default on single-day!)
+        isHourlyCurve && intradayCurve
           ? h('g', { className: 'tu-enter' },
               intradayCurve.areaD ? h('path', { d: intradayCurve.areaD, fill: 'url(#tu-area-cool)' }) : null,
               intradayCurve.lineD ? h('path', { d: intradayCurve.lineD, fill: 'none', stroke: COOL_PALETTE[0], strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }) : null,
@@ -1793,7 +1852,7 @@ window.__ModuleLoader__.load({
                 fill: peakHourPt && peakHourPt.hour === p.hour ? C.s1 : COOL_PALETTE[0],
                 stroke: COOL_PALETTE[0],
                 strokeWidth: peakHourPt && peakHourPt.hour === p.hour ? 2.2 : 0,
-              }, h('title', null, `${p.hour}: ${num(p.v)}` + (p.cost > 0 ? ` · ${cost(p.cost)}` : ''))) : null),
+              }) : null),
               peakHourPt && peakHourPt.v > 0
                 ? h('text', {
                     x: Math.max(padL + 36, Math.min(W - padR - 36, peakHourPt.x)),
@@ -1807,15 +1866,19 @@ window.__ModuleLoader__.load({
                 : null)
           : null,
 
-        // Mode B: Multi-day Stacked Agent Bars
-        !showHourly && effMode === 'stacked'
-          ? h('g', { key: `stacked-${zoom}` },
+        // Mode B: Stacked Agent Bars (daily/weekly/monthly OR 24h intraday hourly buckets!)
+        effMode === 'stacked'
+          ? h('g', { key: `stacked-${useHourlySeries ? '24h' : zoom}` },
               ...chartItems.map((d, i) => {
                 const cx = xAt(i);
                 const bx = cx - barW / 2;
-                const lbl = String(d.date || '');
+                const lbl = String(d.date || d.hour || '');
                 const rawTok = d.visibleTokens || 0;
-                const titleText = `${lbl}: ${num(d.totalTokens)}` + (Number.isFinite(d.cost) && d.cost > 0 ? ` · ${cost(d.cost)}` : '');
+                const titleText = !isDenseSeries
+                  ? (`${lbl}: ${num(d.totalTokens)}` + (Number.isFinite(d.cost) && d.cost > 0 ? ` · ${cost(d.cost)}` : ''))
+                  : undefined;
+                const colClass = isDenseSeries ? 'tu-bar-col-static' : 'tu-bar-col';
+                const barClass = isDenseSeries ? 'tu-bar tu-bar-static' : 'tu-bar';
 
                 if (d.byClient && Object.keys(d.byClient).length > 0 && rawTok > 0) {
                   const totalBarH = Math.min(mainH, Math.max(2, (rawTok / (yAxis.max || 1)) * mainH));
@@ -1824,15 +1887,14 @@ window.__ModuleLoader__.load({
                     ...agentOrder.filter(cn => d.byClient[cn] > 0 && !hiddenSet.has(cn)),
                     ...Object.keys(d.byClient).filter(cn => !agentOrder.includes(cn) && d.byClient[cn] > 0 && !hiddenSet.has(cn)),
                   ];
-                  return h('g', { key: lbl || i, className: 'tu-bar-col', title: titleText, style: { '--i': i } },
-                    h('title', null, titleText),
+                  return h('g', { key: lbl || i, className: colClass, title: titleText, style: isDenseSeries ? undefined : { '--i': i } },
                     ...orderedClients.map(cn => {
                       const segTok = d.byClient[cn] || 0;
                       const segH = (segTok / rawTok) * totalBarH;
                       yBottom -= segH;
                       return h('rect', {
                         key: cn,
-                        className: 'tu-bar',
+                        className: barClass,
                         'data-agent-tone': cn,
                         x: bx,
                         y: yBottom,
@@ -1841,18 +1903,16 @@ window.__ModuleLoader__.load({
                         rx: 1.5,
                         fill: clientColorMap.get(cn) || colorForAgent(cn),
                         fillOpacity: 0.9,
-                        style: { y: `${yBottom.toFixed(1)}px`, height: `${Math.max(0.8, segH).toFixed(1)}px` },
                       });
                     }));
                 }
 
                 const barH = rawTok > 0 ? Math.min(mainH, Math.max(2, (rawTok / (yAxis.max || 1)) * mainH)) : 0;
                 const by = mainBaseY - barH;
-                return h('g', { key: lbl || i, className: 'tu-bar-col', title: titleText, style: { '--i': i } },
-                  h('title', null, titleText),
+                return h('g', { key: lbl || i, className: colClass, title: titleText, style: isDenseSeries ? undefined : { '--i': i } },
                   barH > 0
                     ? h('rect', {
-                        className: 'tu-bar',
+                        className: barClass,
                         x: bx,
                         y: by,
                         width: barW,
@@ -1860,45 +1920,44 @@ window.__ModuleLoader__.load({
                         rx: 2,
                         fill: COOL_PALETTE[0],
                         fillOpacity: 0.88,
-                        style: { y: `${by.toFixed(1)}px`, height: `${barH.toFixed(1)}px` },
                       })
                     : null);
               }))
           : null,
 
-        // Mode C: Cumulative Spend + EOM Projection
-        effMode === 'cumulative' && !showHourly && cumCurve
+        // Mode C: Cumulative Spend + EOM Projection (daily or 24h intraday)
+        effMode === 'cumulative' && cumCurve
           ? h('g', { className: 'tu-enter' },
               cumCurve.areaD ? h('path', { d: cumCurve.areaD, fill: 'url(#tu-area-spend)' }) : null,
               cumCurve.lineD ? h('path', { d: cumCurve.lineD, fill: 'none', stroke: C.spend, strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }) : null,
-              ...enrichedDaily.map((d, di) => h('circle', {
-                key: d.date,
+              ...(!isDenseSeries ? chartItems.map((d, di) => h('circle', {
+                key: d.date || d.hour || di,
                 cx: xAt(di),
                 cy: yAt(d.cumCost || 0),
                 r: 2.6,
                 fill: C.spend,
-              }, h('title', null, `${d.date}: ${cost(d.cumCost)}`))),
+              })) : EMPTY),
               projPathD
                 ? h('g', null,
                     h('path', { d: projPathD, className: 'tu-proj-line' }),
                     h('circle', { cx: xAt(totalSlots - 1), cy: yAt(monthlyProjection.projectedCost), r: 3.6, fill: C.spend }),
-                    h('text', { x: xAt(totalSlots - 1) - 6, y: Math.max(padT + 11, yAt(monthlyProjection.projectedCost) - 6), textAnchor: 'end', fill: ink(C.spend, 76), fontSize: 11, fontWeight: 600, className: 'tu-num tu-svg-halo' },
+                    h('text', { x: xAt(totalSlots - 1) - 6, y: Math.max(padT + 11, yAt(monthlyProjection.projectedCost) - 6), textAnchor: 'end', fill: 'var(--tu-spend-ink)', fontSize: 11, fontWeight: 600, className: 'tu-num tu-svg-halo' },
                       `${t('月底预测', 'EOM')} ${shortCost(monthlyProjection.projectedCost)}`))
                 : null)
           : null,
 
-        // Mode D: Daily Cache Hit Rate Curve
-        effMode === 'cacheHit' && !showHourly && hitCurve
+        // Mode D: Cache Hit Rate Curve (daily or 24h intraday)
+        effMode === 'cacheHit' && (hitCurve || hitPts.length > 0)
           ? h('g', { className: 'tu-enter' },
-              hitCurve.areaD ? h('path', { d: hitCurve.areaD, fill: TOKEN_COLORS.cacheRead, fillOpacity: 0.14 }) : null,
-              hitCurve.lineD ? h('path', { d: hitCurve.lineD, fill: 'none', stroke: TOKEN_COLORS.cacheRead, strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }) : null,
-              ...enrichedDaily.map((d, i) => h('circle', {
-                key: d.date,
-                cx: xAt(i),
-                cy: yAt(d.hitRate || 0),
+              hitCurve?.areaD ? h('path', { d: hitCurve.areaD, fill: TOKEN_COLORS.cacheRead, fillOpacity: 0.14 }) : null,
+              hitCurve?.lineD ? h('path', { d: hitCurve.lineD, fill: 'none', stroke: TOKEN_COLORS.cacheRead, strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }) : null,
+              ...(!isDenseSeries ? hitPts.map(p => h('circle', {
+                key: p.key,
+                cx: p.x,
+                cy: p.y,
                 r: 2.5,
                 fill: TOKEN_COLORS.cacheRead,
-              }, h('title', null, `${d.date}: ${pct(d.hitRate)}`))))
+              })) : EMPTY))
           : null,
 
         // Reference 7-day moving average line
@@ -1922,75 +1981,116 @@ window.__ModuleLoader__.load({
           width: plotW,
           height: totalPlotH,
           fill: 'transparent',
-          style: { cursor: showHourly ? 'crosshair' : 'pointer' },
+          style: { cursor: useHourlySeries ? 'crosshair' : 'pointer' },
+          onPointerEnter: handlePointerEnter,
           onPointerMove: handlePointerMove,
           onClick: handlePointerClick,
           onDoubleClick: handlePointerDoubleClick,
         }),
 
-        // X-axis tick labels
-        ...xTickIndices.map(idx => {
-          const item = chartItems[idx];
-          if (!item) return null;
-          const raw = item.axisLabel || (item.date ? item.date.slice(5) : item.hour);
-          return h('text', {
-            key: idx,
-            x: xAt(idx),
-            y: H - 5,
-            textAnchor: idx === 0 ? 'start' : (idx === nPts - 1 && !hasProjection ? 'end' : 'middle'),
-            className: 'tu-axis-text tu-num',
-          }, raw);
-        }))),
+        // X-axis tick labels (show YY-MM-DD when series spans multiple calendar years)
+        ...(() => {
+          const dailySpansYears = !useHourlySeries && nPts >= 2
+            && String(chartItems[0]?.date || '').slice(0, 4) !== String(chartItems[nPts - 1]?.date || '').slice(0, 4);
+          return xTickIndices.map(idx => {
+            const item = chartItems[idx];
+            if (!item) return null;
+            const raw = item.axisLabel || (item.date ? (dailySpansYears ? item.date.slice(2) : item.date.slice(5)) : item.hour);
+            return h('text', {
+              key: idx,
+              x: xAt(idx),
+              y: H - 5,
+              textAnchor: idx === 0 ? 'start' : (idx === nPts - 1 && !hasProjection ? 'end' : 'middle'),
+              className: 'tu-axis-text tu-num',
+            }, raw);
+          });
+        })())),
 
-        // Interactive Legend Bar
-        !showHourly && effMode === 'stacked'
-          ? h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 6, fontSize: 'var(--tu-fs-1)', color: C.muted } },
-              h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' } },
-                ...agentOrder.slice(0, 6).map(cn => {
-                  const off = hiddenSet.has(cn);
-                  const col = clientColorMap.get(cn) || colorForAgent(cn);
-                  return h('button', {
-                    key: cn,
-                    type: 'button',
-                    className: 'tu-btn',
-                    title: t('点击显隐该 Agent 序列', 'Click to toggle series visibility'),
-                    onMouseEnter: () => hover.set({ agent: cn }),
-                    onMouseLeave: () => hover.set({ agent: null }),
-                    onClick: () => toggleHiddenAgent(cn),
-                    style: {
-                      padding: '2px 8px',
-                      borderRadius: 999,
-                      opacity: off ? 0.42 : 1,
-                      textDecoration: off ? 'line-through' : 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                    },
-                  }, dot(col), cn);
-                }),
-                agentOrder.length > 6
-                  ? h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted } }, dot(AGENT_FIXED_COLORS.other), t(`+${agentOrder.length - 6} 其他`, `+${agentOrder.length - 6} others`))
-                  : null),
-              h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
-                maPathD ? h('span', null, '┄ ', t('7日均线', '7d MA')) : null,
-                hasSpendSubLane ? h('span', { style: { color: ink(C.spend, 76) } }, '━ ', t('下方伴随费用轨', 'Spend lane')) : null))
+        // Interactive Legend Bar (daily stacked AND 24h hourly stacked!)
+        effMode === 'stacked'
+          ? (() => {
+              const legendAgents = (() => {
+                if (!useHourlySeries) return agentOrder;
+                const hourlyTotals = new Map();
+                for (const d of chartItems) {
+                  if (d?.byClient && typeof d.byClient === 'object') {
+                    for (const [cn, cv] of Object.entries(d.byClient)) {
+                      const v = Number(cv) || 0;
+                      if (v > 0) hourlyTotals.set(cn, (hourlyTotals.get(cn) || 0) + v);
+                    }
+                  }
+                }
+                if (!hourlyTotals.size) return EMPTY;
+                return [
+                  ...agentOrder.filter(cn => hourlyTotals.has(cn)),
+                  ...[...hourlyTotals.keys()].filter(cn => !agentOrder.includes(cn)).sort((a, b) => (hourlyTotals.get(b) || 0) - (hourlyTotals.get(a) || 0)),
+                ];
+              })();
+              if (!legendAgents.length && !maPathD && !hasSpendSubLane) return null;
+              return h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 6, fontSize: 'var(--tu-fs-1)', color: C.muted } },
+                h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' } },
+                  ...legendAgents.slice(0, 6).map(cn => {
+                    const off = hiddenSet.has(cn);
+                    const col = clientColorMap.get(cn) || colorForAgent(cn);
+                    return h('button', {
+                      key: cn,
+                      type: 'button',
+                      className: 'tu-btn',
+                      title: t('点击显隐该 Agent 序列', 'Click to toggle series visibility'),
+                      onMouseEnter: () => hover.set({ agent: cn }),
+                      onMouseLeave: () => hover.set({ agent: null }),
+                      onClick: () => toggleHiddenAgent(cn),
+                      style: {
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        opacity: off ? 0.42 : 1,
+                        textDecoration: off ? 'line-through' : 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      },
+                    }, dot(col), cn);
+                  }),
+                  legendAgents.length > 6
+                    ? h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted } }, dot(AGENT_FIXED_COLORS.other), t(`+${legendAgents.length - 6} 其他`, `+${legendAgents.length - 6} others`))
+                    : null),
+                h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
+                  maPathD ? h('span', null, '┄ ', effGranularity === 'week' ? t('7周均线', '7w MA') : effGranularity === 'month' ? t('7月均线', '7m MA') : t('7日均线', '7d MA')) : null,
+                  hasSpendSubLane ? h('span', { style: { color: 'var(--tu-spend-ink)' } }, '━ ', t('下方伴随费用轨', 'Spend lane')) : null));
+            })()
           : null);
       }
 
-      const modeOptions = [
-        ...(isSingleDayWindow ? [] : [['stacked', t('Agent堆叠', 'Stacked')]]),
-        ...(hourly.length ? [['hourly', t('24h曲线', '24h')]] : []),
-        ...(!isSingleDayWindow ? [['cumulative', t('累计&预测', 'Cumulative')], ['cacheHit', t('缓存率%', 'Cache %')]] : []),
-      ];
+      const modeOptions = isSingleDayWindow
+        ? (hasHourly
+            ? [
+                ['stacked', t('Agent堆叠', 'Stacked')],
+                ['hourly', t('24h曲线', '24h')],
+                ['cumulative', t('累计', 'Cumulative')],
+                ['cacheHit', t('缓存率%', 'Cache %')],
+              ]
+            : EMPTY)
+        : [
+            ['stacked', t('Agent堆叠', 'Stacked')],
+            ...(hasHourly ? [['hourly', t('24h曲线', '24h')]] : EMPTY),
+            ['cumulative', t('累计&预测', 'Cumulative')],
+            ['cacheHit', t('缓存率%', 'Cache %')],
+          ];
 
-      const trendTitle = showHourly
+      const trendTitle = isHourlyCurve
         ? (isSingleDayWindow ? t('24h 分时用量趋势', '24h intraday trend') : t('24h 时段叠加分布', '24h hourly profile'))
         : (isSingleDaySummaryOnly
             ? t('单日用量全景分布', 'Single-day usage profile')
-            : effGranularity === 'week'
-              ? t('每周用量与费用趋势', 'Weekly usage & spend trend')
-              : effGranularity === 'month'
-                ? t('每月用量与费用趋势', 'Monthly usage & spend trend')
-                : t('每日用量与费用趋势', 'Daily usage & spend trend'));
+            : useHourlySeries
+              ? (effMode === 'cumulative'
+                  ? t('24h 累计费用趋势', '24h cumulative spend')
+                  : effMode === 'cacheHit'
+                    ? t('24h 分时缓存命中率', '24h cache hit rate')
+                    : t('24h 分时 Agent 堆叠', '24h Agent stacked usage'))
+              : effGranularity === 'week'
+                ? t('每周用量与费用趋势', 'Weekly usage & spend trend')
+                : effGranularity === 'month'
+                  ? t('每月用量与费用趋势', 'Monthly usage & spend trend')
+                  : t('每日用量与费用趋势', 'Daily usage & spend trend'));
 
       const granularityOptions = canAggregate
         ? [['day', t('日', 'Day')], ['week', t('周', 'Week')], ['month', t('月', 'Month')]]
@@ -2008,8 +2108,12 @@ window.__ModuleLoader__.load({
         granularityOptions
           ? h(Segmented, { options: granularityOptions, value: effGranularity, onChange: setGranularity, ariaLabel: t('趋势时间粒度', 'Trend granularity') })
           : null,
-        showHourly
-          ? t('00:00–23:00 平滑曲线 · 单击锁定检视', '00:00–23:00 smooth curve · Click to pin')
+        useHourlySeries
+          ? (isHourlyCurve
+              ? t('00:00–23:00 平滑曲线 · 单击锁定检视', '00:00–23:00 smooth curve · Click to pin')
+              : effMode === 'stacked'
+                ? t('00:00–23:00 分时堆叠 · 单击锁定检视', '00:00–23:00 hourly stacked · Click to pin')
+                : t('00:00–23:00 分时趋势 · 单击锁定检视', '00:00–23:00 intraday · Click to pin'))
           : (!isSingleDaySummaryOnly
               ? (effGranularity === 'day'
                   ? t('单击锁定检视 · 双击按日跳转', 'Click to pin · Double-click day to filter')
@@ -2035,8 +2139,9 @@ window.__ModuleLoader__.load({
     });
 
     const ActivityHeatmap = memo(function ActivityHeatmap({ heatmap, weekdayProfile, selectedDay, windowRange, hover, actions }) {
-      const hoverDate = useHoverSelector(hover, s => s.date);
-      const pinnedDate = useHoverSelector(hover, s => s.pinnedDate);
+      const heatmapDateSet = useMemo(() => new Set(heatmap.map(c => c.date)), [heatmap]);
+      const hoverDate = useHoverSelector(hover, s => (s.date && heatmapDateSet.has(s.date) ? s.date : null));
+      const pinnedDate = useHoverSelector(hover, s => (s.pinnedDate && heatmapDateSet.has(s.pinnedDate) ? s.pinnedDate : null));
       const linkedDate = pinnedDate || hoverDate;
       const wdLabels = [t('一', 'Mon'), t('二', 'Tue'), t('三', 'Wed'), t('四', 'Thu'), t('五', 'Fri'), t('六', 'Sat'), t('日', 'Sun')];
       const maxWdAvg = weekdayProfile.reduce((mx, w) => Math.max(mx, w.avgTokens || 0), 1);
@@ -2116,14 +2221,22 @@ window.__ModuleLoader__.load({
               h('span', null, t('峰值: 周', 'Peak: ') + wdLabels[weekdayProfile.reduce((bi, w, i, arr) => (w.avgTokens > arr[bi].avgTokens ? i : bi), 0)])),
             h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, alignItems: 'end', height: 40 } },
               ...weekdayProfile.map((w, wi) => {
-                const hPct = w.avgTokens > 0 ? Math.max(8, (w.avgTokens / maxWdAvg) * 100) : 2;
+                const hRatio = w.avgTokens > 0 ? Math.max(0.08, Math.min(1, w.avgTokens / maxWdAvg)) : 0.03;
                 const isPeak = w.avgTokens > 0 && w.avgTokens === maxWdAvg;
                 return h('div', {
                   key: wi,
                   title: `${wdLabels[wi]}: avg ${compact(w.avgTokens)} (${w.activeDays} active d)`,
                   style: { display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 3 },
                 },
-                h('div', { style: { width: '100%', height: `${hPct}%`, background: isPeak ? C.accent : C.accentSoft, border: '1px solid ' + (isPeak ? 'transparent' : C.border), borderRadius: 4, transition: 'height var(--tu-d3) var(--tu-ease)' } }),
+                h('div', { style: { width: '100%', flex: 1, minHeight: 0, display: 'flex', alignItems: 'flex-end' } },
+                  h('div', {
+                    className: 'tu-wd-bar',
+                    style: {
+                      transform: `scaleY(${hRatio.toFixed(3)})`,
+                      background: isPeak ? C.accent : C.accentSoft,
+                      border: '1px solid ' + (isPeak ? 'transparent' : C.border),
+                    },
+                  })),
                 h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted, lineHeight: 1 } }, wdLabels[wi]));
               })))
         : null);
@@ -2506,7 +2619,7 @@ window.__ModuleLoader__.load({
                     strokeDasharray: dash,
                     strokeDashoffset: offset,
                     transform: 'rotate(-90 56 56)',
-                    style: { cursor: 'pointer', opacity: dimmed ? 0.3 : 1, strokeDasharray: dash, strokeDashoffset: offset },
+                    style: { cursor: 'pointer', opacity: dimmed ? 0.3 : undefined, strokeDasharray: dash, strokeDashoffset: offset },
                     onMouseEnter: () => { if (!hover.get().pinnedAgent) hover.set({ agent: a.item.name }); },
                     onClick: () => togglePinAgent(a.item.name),
                     onDoubleClick: canPick ? () => { hover.set({ pinnedAgent: null }); actions.pickClient(pickTarget); } : undefined,
@@ -2546,7 +2659,7 @@ window.__ModuleLoader__.load({
                 h('strong', { title: num(item.tokens) }, compact(item.tokens)),
                 h('small', { style: { color: C.muted, marginLeft: 6 } }, cost(item.cost)),
                 share != null ? h('small', { style: { color: C.muted, marginLeft: 5 } }, share > 0 && share < 0.001 ? '<0.1%' : pct(share)) : null,
-                Number.isFinite(item.throughput) ? h('small', { style: { color: ink(COOL_PALETTE[1], 74), marginLeft: 5 } }, item.throughput.toFixed(0) + 't/s') : null)));
+                Number.isFinite(item.throughput) ? h('small', { style: { color: 'var(--tu-cool2-ink)', marginLeft: 5 } }, item.throughput.toFixed(0) + 't/s') : null)));
           })));
       }
 
@@ -2598,32 +2711,75 @@ window.__ModuleLoader__.load({
         return map;
       }, [models]);
 
+      const hasAnyTps = useMemo(() => models.some(it => Number.isFinite(it.throughput) && it.throughput > 0), [models]);
+      const effRankBy = rankBy === 'tps' && !hasAnyTps ? 'tokens' : rankBy;
+
       const valOf = it => {
-        if (rankBy === 'cost') return it.cost;
-        if (rankBy === 'unit') return it.unitCost;
-        if (rankBy === 'tps') return it.throughput;
+        if (effRankBy === 'cost') return it.cost;
+        if (effRankBy === 'unit') return it.unitCost;
+        if (effRankBy === 'tps') return it.throughput;
         return it.tokens;
       };
-      const isAdditive = rankBy === 'tokens' || rankBy === 'cost';
-      const sorted = useMemo(() => [...models].sort((a, b) => (valOf(b) ?? -1) - (valOf(a) ?? -1)), [models, rankBy]);
-      const maximum = sorted.reduce((mx, it) => Math.max(mx, Number.isFinite(valOf(it)) && valOf(it) > 0 ? valOf(it) : 0), 1e-6);
-      const totalAdditive = isAdditive
-        ? sorted.reduce((s, it) => s + (Number.isFinite(valOf(it)) && valOf(it) > 0 ? valOf(it) : 0), 0)
-        : 0;
+      const isAdditive = effRankBy === 'tokens' || effRankBy === 'cost';
+      const rankData = useMemo(() => {
+        const getVal = it => {
+          if (effRankBy === 'cost') return it.cost;
+          if (effRankBy === 'unit') return it.unitCost;
+          if (effRankBy === 'tps') return it.throughput;
+          return it.tokens;
+        };
+        const sortedList = [...models].sort((a, b) => (getVal(b) ?? -1) - (getVal(a) ?? -1) || (b.tokens || 0) - (a.tokens || 0));
+        let maxV = 1e-6;
+        let totAdd = 0;
+        for (const it of sortedList) {
+          const v = getVal(it);
+          if (Number.isFinite(v) && v > 0) {
+            if (v > maxV) maxV = v;
+            if (isAdditive) totAdd += v;
+          }
+        }
+        let additiveArcs = EMPTY;
+        let rateRings = EMPTY;
+        if (sortedList.length) {
+          if (isAdditive && totAdd > 0) {
+            const headSlices = sortedList.slice(0, 6);
+            let tailSum = 0;
+            for (let i = 6; i < sortedList.length; i++) {
+              const v = getVal(sortedList[i]);
+              if (Number.isFinite(v) && v > 0) tailSum += v;
+            }
+            const rawSlices = [
+              ...headSlices.map((it, idx) => ({ name: it.name, val: Math.max(0, getVal(it) || 0), col: modelColorMap.get(it.name) || COOL_PALETTE[idx % COOL_PALETTE.length], clickable: true })),
+              ...(tailSum > 0 ? [{ name: t('其他', 'Other'), val: tailSum, col: TONE[3], clickable: false }] : []),
+            ].filter(s => s.val > 0);
+            let cumRatio = 0;
+            additiveArcs = rawSlices.map(s => {
+              const ratio = s.val / totAdd;
+              const start = cumRatio;
+              cumRatio += ratio;
+              return { ...s, ratio, start };
+            });
+          } else {
+            rateRings = sortedList.filter(it => Number.isFinite(getVal(it)) && getVal(it) > 0).slice(0, 4);
+          }
+        }
+        return { sorted: sortedList, maximum: maxV, totalAdditive: totAdd, additiveArcs, rateRings };
+      }, [models, effRankBy, isAdditive, modelColorMap]);
+      const { sorted, maximum, totalAdditive, additiveArcs, rateRings } = rankData;
       const visible = expanded ? sorted : sorted.slice(0, 6);
 
       const rankOptions = [
         ['tokens', t('用量', 'Tok')],
         ['cost', t('费用', 'Cost')],
         ['unit', t('$/1M', '$/1M')],
-        ['tps', t('吞吐', 'tok/s')],
+        ...(hasAnyTps ? [['tps', t('吞吐', 'tok/s')]] : EMPTY),
       ];
 
       const fmtVal = it => {
         if (!it) return '—';
-        if (rankBy === 'cost') return shortCost(it.cost);
-        if (rankBy === 'unit') return unitPriceFmt(it.unitCost);
-        if (rankBy === 'tps') return Number.isFinite(it.throughput) ? `${Math.round(it.throughput)}t/s` : '—';
+        if (effRankBy === 'cost') return shortCost(it.cost);
+        if (effRankBy === 'unit') return unitPriceFmt(it.unitCost);
+        if (effRankBy === 'tps') return Number.isFinite(it.throughput) ? `${Math.round(it.throughput)}t/s` : '—';
         return compact(it.tokens);
       };
 
@@ -2634,20 +2790,7 @@ window.__ModuleLoader__.load({
         if (isAdditive && totalAdditive > 0) {
           const R = 42;
           const CIRC = 2 * Math.PI * R;
-          const headSlices = sorted.slice(0, 6);
-          const tailSum = sorted.slice(6).reduce((s, it) => s + (Number.isFinite(valOf(it)) && valOf(it) > 0 ? valOf(it) : 0), 0);
-          const rawSlices = [
-            ...headSlices.map((it, idx) => ({ name: it.name, val: Math.max(0, valOf(it) || 0), col: modelColorMap.get(it.name) || COOL_PALETTE[idx % COOL_PALETTE.length], clickable: true })),
-            ...(tailSum > 0 ? [{ name: t('其他', 'Other'), val: tailSum, col: TONE[3], clickable: false }] : []),
-          ].filter(s => s.val > 0);
-
-          let cumRatio = 0;
-          const arcs = rawSlices.map(s => {
-            const ratio = s.val / totalAdditive;
-            const start = cumRatio;
-            cumRatio += ratio;
-            return { ...s, ratio, start };
-          });
+          const arcs = additiveArcs;
 
           const topRatio = arcs[0]?.ratio ?? 0;
           const centerPrimary = focused ? (pinnedModel ? '📌 ' : '') + focused.name : t(`${sorted.length} 模型`, `${sorted.length} Models`);
@@ -2678,7 +2821,7 @@ window.__ModuleLoader__.load({
                   transform: 'rotate(-90 56 56)',
                   style: {
                     cursor: a.clickable ? 'pointer' : 'default',
-                    opacity: dimmed ? 0.3 : 1,
+                    opacity: dimmed ? 0.3 : undefined,
                     strokeDasharray: dash,
                     strokeDashoffset: offset,
                   },
@@ -2693,7 +2836,7 @@ window.__ModuleLoader__.load({
         }
 
         // Rate mode ($/1M or tok/s): concentric 270° radial comparison rings for top 4 models
-        const ringItems = sorted.filter(it => Number.isFinite(valOf(it)) && valOf(it) > 0).slice(0, 4);
+        const ringItems = rateRings;
         if (!ringItems.length) return null;
         const radii = [45, 36.5, 28, 19.5];
         const centerItem = focused || ringItems[0];
@@ -2723,7 +2866,7 @@ window.__ModuleLoader__.load({
                   strokeLinecap: 'round',
                   strokeDasharray: valDash,
                   transform: 'rotate(135 56 56)',
-                  style: { cursor: 'pointer', opacity: dimmed ? 0.3 : 1, strokeDasharray: valDash },
+                  style: { cursor: 'pointer', opacity: dimmed ? 0.3 : undefined, strokeDasharray: valDash },
                   onMouseEnter: () => pickHoverModel(it.name),
                   onClick: () => togglePinModel(it.name),
                   onDoubleClick: () => { setPinnedModel(null); hover?.set?.({ model: null }); actions.pickModel(it.name); },
@@ -2740,7 +2883,7 @@ window.__ModuleLoader__.load({
           modelFilter && modelFilter !== 'all'
             ? h('button', { type: 'button', className: 'tu-btn', style: { padding: '1px 8px', borderRadius: 999 }, onClick: () => actions.pickModel('all') }, t('显示全部', 'Show all'))
             : t('单击锁定 · 双击筛选', 'Click pin · 2× filter'),
-          h(Segmented, { options: rankOptions, value: rankBy, onChange: setRankBy, ariaLabel: t('模型排序维度', 'Model sort metric') }),
+          h(Segmented, { options: rankOptions, value: effRankBy, onChange: setRankBy, ariaLabel: t('模型排序维度', 'Model sort metric') }),
         ),
         visible.length
           ? h('div', {
@@ -2751,11 +2894,11 @@ window.__ModuleLoader__.load({
             h('div', { style: { display: 'grid', gap: 5, flex: 1, minWidth: 200 } },
               ...visible.map((item, idx) => {
                 const val = valOf(item);
-                const rightPrimary = rankBy === 'cost'
+                const rightPrimary = effRankBy === 'cost'
                   ? shortCost(item.cost)
-                  : rankBy === 'unit'
+                  : effRankBy === 'unit'
                     ? unitPriceFmt(item.unitCost)
-                    : rankBy === 'tps'
+                    : effRankBy === 'tps'
                       ? tpsFmt(item.throughput)
                       : compact(item.tokens);
                 const barColor = modelColorMap.get(item.name) || COOL_PALETTE[idx % COOL_PALETTE.length];
@@ -2769,12 +2912,12 @@ window.__ModuleLoader__.load({
                   'aria-pressed': isPinned,
                   'data-model-tone': item.name,
                   className: 'tu-row-btn',
-                  title: `${item.name} (${item.primaryClient || '—'}): ${num(item.tokens)} tokens · ${cost(item.cost)} · ${unitPriceFmt(item.unitCost)}` + (Number.isFinite(item.throughput) ? ` · ${tpsFmt(item.throughput)}` : '') + `\n${t('单击锁定高亮 · 双击筛选模型', 'Click to pin · Double-click to filter')}`,
+                  title: `${item.name} (${item.primaryClient || '—'}): ${num(item.tokens)} tokens · ${cost(item.cost)} · ${unitPriceFmt(item.unitCost)}` + (Number.isFinite(item.throughput) ? ` · ${tpsFmt(item.throughput)} (${item.tpIsDecode ? t('纯解码·已扣TTFT', 'decode, excl. TTFT') : t('端到端·含TTFT', 'E2E, incl. TTFT')})` : '') + `\n${t('单击锁定高亮 · 双击筛选模型', 'Click to pin · Double-click to filter')}`,
                   onMouseEnter: () => pickHoverModel(item.name),
                   onClick: () => togglePinModel(item.name),
                   onDoubleClick: () => { setPinnedModel(null); hover?.set?.({ model: null }); actions.pickModel(item.name); },
                   style: {
-                    opacity: dimmed ? 0.42 : 1,
+                    opacity: dimmed ? 0.42 : undefined,
                     boxShadow: isPinned ? `inset 2px 0 0 ${barColor}` : undefined,
                     background: barW > 0 ? `linear-gradient(to right, ${soft(barColor, isPinned ? 22 : 14)} ${barW.toFixed(1)}%, transparent ${barW.toFixed(1)}%)` : undefined,
                   },
@@ -2784,15 +2927,15 @@ window.__ModuleLoader__.load({
                     dot(barColor),
                     h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 } }, item.name),
                     item.reasoningShare > 0.2
-                      ? h('span', { style: { fontSize: 'var(--tu-fs-1)', padding: '0 5px', borderRadius: 999, background: soft(TOKEN_COLORS.reasoning, 14), color: ink(TOKEN_COLORS.reasoning, 74), flexShrink: 0 } },
+                      ? h('span', { className: 'tu-pill-xs', style: { background: 'var(--tu-reas-soft)', color: 'var(--tu-reas-ink)' } },
                           t(`思 ${Math.round(item.reasoningShare * 100)}%`, `R ${Math.round(item.reasoningShare * 100)}%`))
                       : null),
                   h('span', { className: 'tu-num', style: { flexShrink: 0 } },
                     h('strong', null, rightPrimary),
-                    rankBy === 'tokens' && Number.isFinite(item.cost) && item.cost > 0 ? h('small', { style: { color: C.muted, marginLeft: 5 } }, shortCost(item.cost)) : null,
-                    rankBy === 'cost' ? h('small', { style: { color: C.muted, marginLeft: 5 } }, compact(item.tokens)) : null,
+                    effRankBy === 'tokens' && Number.isFinite(item.cost) && item.cost > 0 ? h('small', { style: { color: C.muted, marginLeft: 5 } }, shortCost(item.cost)) : null,
+                    effRankBy === 'cost' ? h('small', { style: { color: C.muted, marginLeft: 5 } }, compact(item.tokens)) : null,
                     share != null ? h('small', { style: { color: C.muted, marginLeft: 5 } }, share < 0.001 ? '<0.1%' : pct(share)) : null,
-                    !isAdditive && rankBy !== 'unit' && Number.isFinite(item.unitCost) ? h('small', { style: { color: C.muted, marginLeft: 5 } }, unitPriceFmt(item.unitCost)) : null)));
+                    !isAdditive && effRankBy !== 'unit' && Number.isFinite(item.unitCost) ? h('small', { style: { color: C.muted, marginLeft: 5 } }, unitPriceFmt(item.unitCost)) : null)));
               }),
               sorted.length > 6
                 ? h('button', { type: 'button', className: 'tu-btn', style: { justifySelf: 'start', marginTop: 2 }, onClick: () => setExpanded(v => !v) },
@@ -2820,7 +2963,116 @@ window.__ModuleLoader__.load({
       const [hoverRow, setHoverRow] = useState(null);
       const [pinnedModel, setPinnedModel] = useState(null);
       const [boxRef, W] = useElementWidth(600);
-      if (bubbleRows.length < 2) return null;
+
+      const hasTps = useMemo(() => bubbleRows.filter(r => Number.isFinite(r.throughput) && r.throughput > 0).length >= 2, [bubbleRows]);
+      const effY = yMetric === 'tps' && !hasTps ? 'cost' : yMetric;
+
+      const bubbleGeom = useMemo(() => {
+        if (bubbleRows.length < 2) return null;
+        const H = 242, padL = 56, padR = 16, padT = 8, padB = 24;
+        const plotW = Math.max(180, W - padL - padR);
+        const plotH = H - padT - padB;
+        const inL = 24, inR = 24, inT = 30, inB = 18;
+        const domW = Math.max(80, plotW - inL - inR);
+        const domH = Math.max(80, plotH - inT - inB);
+
+        const logX = v => Math.log10(Math.max(100, v));
+        const rawPowMin = Math.floor(Math.min(...bubbleRows.map(r => logX(r.tokens))));
+        const rawPowMax = Math.max(rawPowMin + 1, Math.ceil(Math.max(...bubbleRows.map(r => logX(r.tokens)))));
+        const xCoord = tok => padL + inL + ((logX(tok) - rawPowMin) / (rawPowMax - rawPowMin)) * domW;
+
+        const yRawOf = r => {
+          if (effY === 'unit') return Math.max(0, r.unitCost || 0);
+          if (effY === 'tps') return Math.max(5, r.throughput || 5);
+          return Math.max(0, r.cost || 0);
+        };
+        const yScale = v => effY === 'tps' ? Math.log10(Math.max(5, v)) : Math.sqrt(Math.max(0, v));
+        const scaledYs = bubbleRows.map(r => yScale(yRawOf(r)));
+        const minY = effY === 'tps' ? Math.min(...scaledYs) * 0.96 : 0;
+        const maxY = Math.max(...scaledYs, minY + 0.5) * (effY === 'tps' ? 1.03 : 1.06);
+        const yCoord = r => padT + inT + (1 - (yScale(yRawOf(r)) - minY) / (maxY - minY)) * domH;
+
+        const medX = crisp(Math.max(padL + 44, Math.min(padL + plotW - 44, medianOf(bubbleRows.map(r => xCoord(r.tokens))))));
+        const medY = crisp(Math.max(padT + 34, Math.min(padT + plotH - 30, medianOf(bubbleRows.map(r => yCoord(r))))));
+
+        const maxMsgs = Math.max(1, ...bubbleRows.map(r => r.messages || 1));
+        const totalBubbleTokens = bubbleRows.reduce((s, r) => s + (r.tokens || 0), 0) || 1;
+        const xPowerTicks = [];
+        for (let p = rawPowMin; p <= rawPowMax; p++) xPowerTicks.push(p);
+
+        const qLabels = effY === 'tps'
+          ? [t('小量高速', 'Low-vol fast'), t('大量高速', 'High-vol fast'), t('小量慢速', 'Low-vol slow'), t('大量主力', 'Workhorse')]
+          : [t('小量重型', 'Low-vol pricey'), t('大量高消', 'Heavy flagship'), t('轻量试探', 'Light utility'), t('大量经济', 'High-vol lean')];
+
+        const agentCols = new Map();
+        const positioned = bubbleRows.map((r, idx) => {
+          const col = clientColorMap.get(r.client) || colorForAgent(r.client);
+          if (r.client && !agentCols.has(r.client)) agentCols.set(r.client, col);
+          const cx = xCoord(r.tokens);
+          const cy = yCoord(r);
+          const rad = 5.5 + Math.sqrt(Math.max(1, r.messages) / maxMsgs) * 11.5;
+          return { r, idx, cx, cy, rad, col, gradId: `tu-bg-${String(r.client || 'x').replace(/[^a-zA-Z0-9_-]/g, '')}` };
+        });
+
+        const qPills = [
+          { label: qLabels[0], x: padL + 7, y: padT + 7, align: 'start' },
+          { label: qLabels[1], x: padL + plotW - 7, y: padT + 7, align: 'end', accent: true },
+          { label: qLabels[2], x: padL + 7, y: padT + plotH - 23, align: 'start' },
+          { label: qLabels[3], x: padL + plotW - 7, y: padT + plotH - 23, align: 'end' },
+        ].map(q => {
+          const w = Math.round(estSvgTextWidth(q.label) + 12);
+          const rx1 = q.align === 'end' ? q.x - w : q.x;
+          return { ...q, w, h: 16, x1: rx1, y1: q.y, x2: rx1 + w, y2: q.y + 16 };
+        });
+
+        const obstacles = [
+          ...positioned.map(p => ({ kind: 'circle', cx: p.cx, cy: p.cy, rad: p.rad + 2.5, model: p.r.model })),
+          ...qPills.map(q => ({ kind: 'rect', x1: q.x1 - 2, y1: q.y1 - 2, x2: q.x2 + 2, y2: q.y2 + 2 })),
+        ];
+
+        const hitsObstacle = (bx1, by1, bx2, by2, ownModel) => {
+          if (bx1 < padL + 5 || bx2 > padL + plotW - 5 || by1 < padT + 4 || by2 > padT + plotH - 4) return true;
+          for (const o of obstacles) {
+            if (o.kind === 'rect') {
+              if (!(bx2 < o.x1 || bx1 > o.x2 || by2 < o.y1 || by1 > o.y2)) return true;
+            } else {
+              const effR = o.model === ownModel ? Math.max(0, o.rad - 3.5) : o.rad;
+              const dx = o.cx - Math.max(bx1, Math.min(o.cx, bx2));
+              const dy = o.cy - Math.max(by1, Math.min(o.cy, by2));
+              if (dx * dx + dy * dy < effR * effR) return true;
+            }
+          }
+          return false;
+        };
+
+        const labelMap = new Map();
+        for (const p of positioned.slice(0, 10)) {
+          const txt = shortBubbleModel(p.r.model);
+          const tw = estSvgTextWidth(txt);
+          const candidates = [
+            { x: p.cx, y: p.cy - p.rad - 5.5, anchor: 'middle', bx1: p.cx - tw / 2 - 2, by1: p.cy - p.rad - 15.5, bx2: p.cx + tw / 2 + 2, by2: p.cy - p.rad - 3 },
+            { x: p.cx, y: p.cy + p.rad + 12.5, anchor: 'middle', bx1: p.cx - tw / 2 - 2, by1: p.cy + p.rad + 2.5, bx2: p.cx + tw / 2 + 2, by2: p.cy + p.rad + 15 },
+            { x: p.cx - p.rad - 6.5, y: p.cy + 3.5, anchor: 'end', bx1: p.cx - p.rad - 8.5 - tw, by1: p.cy - 6.5, bx2: p.cx - p.rad - 4.5, by2: p.cy + 6 },
+            { x: p.cx + p.rad + 6.5, y: p.cy + 3.5, anchor: 'start', bx1: p.cx + p.rad + 4.5, by1: p.cy - 6.5, bx2: p.cx + p.rad + 8.5 + tw, by2: p.cy + 6 },
+            { x: p.cx - p.rad * 0.7 - 5, y: p.cy + p.rad * 0.75 + 10, anchor: 'end', bx1: p.cx - p.rad * 0.7 - 7 - tw, by1: p.cy + p.rad * 0.75, bx2: p.cx - p.rad * 0.7 - 3, by2: p.cy + p.rad * 0.75 + 12.5 },
+            { x: p.cx - p.rad * 0.7 - 5, y: p.cy - p.rad * 0.75 - 4, anchor: 'end', bx1: p.cx - p.rad * 0.7 - 7 - tw, by1: p.cy - p.rad * 0.75 - 14, bx2: p.cx - p.rad * 0.7 - 3, by2: p.cy - p.rad * 0.75 - 1.5 },
+          ];
+          const hit = candidates.find(c => !hitsObstacle(c.bx1, c.by1, c.bx2, c.by2, p.r.model));
+          if (hit) {
+            labelMap.set(p.r.model, { text: txt, x: hit.x, y: hit.y, anchor: hit.anchor });
+            obstacles.push({ kind: 'rect', x1: hit.bx1 - 2, y1: hit.by1 - 1, x2: hit.bx2 + 2, y2: hit.by2 + 1 });
+          }
+        }
+
+        const zOrdered = [...positioned].sort((a, b) => b.rad - a.rad);
+        return {
+          H, padL, padR, padT, padB, plotW, plotH, inL, inT, domW, domH,
+          rawPowMin, rawPowMax, minY, maxY, medX, medY, totalBubbleTokens, xPowerTicks,
+          agentCols, positioned, qPills, labelMap, zOrdered,
+        };
+      }, [bubbleRows, effY, W, clientColorMap]);
+
+      if (!bubbleGeom) return null;
 
       const activeRow = pinnedModel ? (bubbleRows.find(r => r.model === pinnedModel) || hoverRow) : hoverRow;
 
@@ -2837,111 +3089,17 @@ window.__ModuleLoader__.load({
         hover?.set?.({ model: nextPin || row.model });
       };
 
-      const hasTps = bubbleRows.filter(r => Number.isFinite(r.throughput) && r.throughput > 0).length >= 2;
-      const effY = yMetric === 'tps' && !hasTps ? 'cost' : yMetric;
-
-      const H = 242, padL = 56, padR = 16, padT = 8, padB = 24;
-      const plotW = Math.max(180, W - padL - padR);
-      const plotH = H - padT - padB;
-      const inL = 24, inR = 24, inT = 30, inB = 18;
-      const domW = Math.max(80, plotW - inL - inR);
-      const domH = Math.max(80, plotH - inT - inB);
-
-      const logX = v => Math.log10(Math.max(100, v));
-      const rawPowMin = Math.floor(Math.min(...bubbleRows.map(r => logX(r.tokens))));
-      const rawPowMax = Math.max(rawPowMin + 1, Math.ceil(Math.max(...bubbleRows.map(r => logX(r.tokens)))));
-      const xCoord = tok => padL + inL + ((logX(tok) - rawPowMin) / (rawPowMax - rawPowMin)) * domW;
-
-      const yRawOf = r => {
-        if (effY === 'unit') return Math.max(0, r.unitCost || 0);
-        if (effY === 'tps') return Math.max(5, r.throughput || 5);
-        return Math.max(0, r.cost || 0);
-      };
-      const yScale = v => effY === 'tps' ? Math.log10(Math.max(5, v)) : Math.sqrt(Math.max(0, v));
-      const scaledYs = bubbleRows.map(r => yScale(yRawOf(r)));
-      const minY = effY === 'tps' ? Math.min(...scaledYs) * 0.96 : 0;
-      const maxY = Math.max(...scaledYs, minY + 0.5) * (effY === 'tps' ? 1.03 : 1.06);
-      const yCoord = r => padT + inT + (1 - (yScale(yRawOf(r)) - minY) / (maxY - minY)) * domH;
-
-      const medX = crisp(Math.max(padL + 44, Math.min(padL + plotW - 44, medianOf(bubbleRows.map(r => xCoord(r.tokens))))));
-      const medY = crisp(Math.max(padT + 34, Math.min(padT + plotH - 30, medianOf(bubbleRows.map(r => yCoord(r))))));
-
-      const maxMsgs = Math.max(1, ...bubbleRows.map(r => r.messages || 1));
-      const totalBubbleTokens = bubbleRows.reduce((s, r) => s + (r.tokens || 0), 0) || 1;
-      const xPowerTicks = [];
-      for (let p = rawPowMin; p <= rawPowMax; p++) xPowerTicks.push(p);
-
-      const qLabels = effY === 'tps'
-        ? [t('小量高速', 'Low-vol fast'), t('大量高速', 'High-vol fast'), t('小量慢速', 'Low-vol slow'), t('大量主力', 'Workhorse')]
-        : [t('小量重型', 'Low-vol pricey'), t('大量高消', 'Heavy flagship'), t('轻量试探', 'Light utility'), t('大量经济', 'High-vol lean')];
-
       const yOptions = [
         ['cost', t('总费用', 'Cost')],
         ['unit', t('单价 $/1M', '$/1M')],
         ...(hasTps ? [['tps', t('吞吐', 'tok/s')]] : []),
       ];
 
-      const agentCols = new Map();
-      const positioned = bubbleRows.map((r, idx) => {
-        const col = clientColorMap.get(r.client) || colorForAgent(r.client);
-        if (r.client && !agentCols.has(r.client)) agentCols.set(r.client, col);
-        const cx = xCoord(r.tokens);
-        const cy = yCoord(r);
-        const rad = 5.5 + Math.sqrt(Math.max(1, r.messages) / maxMsgs) * 11.5;
-        return { r, idx, cx, cy, rad, col, gradId: `tu-bg-${String(r.client || 'x').replace(/[^a-zA-Z0-9_-]/g, '')}` };
-      });
-
-      const qPills = [
-        { label: qLabels[0], x: padL + 7, y: padT + 7, align: 'start' },
-        { label: qLabels[1], x: padL + plotW - 7, y: padT + 7, align: 'end', accent: true },
-        { label: qLabels[2], x: padL + 7, y: padT + plotH - 23, align: 'start' },
-        { label: qLabels[3], x: padL + plotW - 7, y: padT + plotH - 23, align: 'end' },
-      ].map(q => {
-        const w = Math.round(estSvgTextWidth(q.label) + 12);
-        const rx1 = q.align === 'end' ? q.x - w : q.x;
-        return { ...q, w, h: 16, x1: rx1, y1: q.y, x2: rx1 + w, y2: q.y + 16 };
-      });
-
-      const obstacles = [
-        ...positioned.map(p => ({ kind: 'circle', cx: p.cx, cy: p.cy, rad: p.rad + 2.5, model: p.r.model })),
-        ...qPills.map(q => ({ kind: 'rect', x1: q.x1 - 2, y1: q.y1 - 2, x2: q.x2 + 2, y2: q.y2 + 2 })),
-      ];
-
-      const hitsObstacle = (bx1, by1, bx2, by2, ownModel) => {
-        if (bx1 < padL + 5 || bx2 > padL + plotW - 5 || by1 < padT + 4 || by2 > padT + plotH - 4) return true;
-        for (const o of obstacles) {
-          if (o.kind === 'rect') {
-            if (!(bx2 < o.x1 || bx1 > o.x2 || by2 < o.y1 || by1 > o.y2)) return true;
-          } else {
-            const effR = o.model === ownModel ? Math.max(0, o.rad - 3.5) : o.rad;
-            const dx = o.cx - Math.max(bx1, Math.min(o.cx, bx2));
-            const dy = o.cy - Math.max(by1, Math.min(o.cy, by2));
-            if (dx * dx + dy * dy < effR * effR) return true;
-          }
-        }
-        return false;
-      };
-
-      const labelMap = new Map();
-      for (const p of positioned.slice(0, 10)) {
-        const txt = shortBubbleModel(p.r.model);
-        const tw = estSvgTextWidth(txt);
-        const candidates = [
-          { x: p.cx, y: p.cy - p.rad - 5.5, anchor: 'middle', bx1: p.cx - tw / 2 - 2, by1: p.cy - p.rad - 15.5, bx2: p.cx + tw / 2 + 2, by2: p.cy - p.rad - 3 },
-          { x: p.cx, y: p.cy + p.rad + 12.5, anchor: 'middle', bx1: p.cx - tw / 2 - 2, by1: p.cy + p.rad + 2.5, bx2: p.cx + tw / 2 + 2, by2: p.cy + p.rad + 15 },
-          { x: p.cx - p.rad - 6.5, y: p.cy + 3.5, anchor: 'end', bx1: p.cx - p.rad - 8.5 - tw, by1: p.cy - 6.5, bx2: p.cx - p.rad - 4.5, by2: p.cy + 6 },
-          { x: p.cx + p.rad + 6.5, y: p.cy + 3.5, anchor: 'start', bx1: p.cx + p.rad + 4.5, by1: p.cy - 6.5, bx2: p.cx + p.rad + 8.5 + tw, by2: p.cy + 6 },
-          { x: p.cx - p.rad * 0.7 - 5, y: p.cy + p.rad * 0.75 + 10, anchor: 'end', bx1: p.cx - p.rad * 0.7 - 7 - tw, by1: p.cy + p.rad * 0.75, bx2: p.cx - p.rad * 0.7 - 3, by2: p.cy + p.rad * 0.75 + 12.5 },
-          { x: p.cx - p.rad * 0.7 - 5, y: p.cy - p.rad * 0.75 - 4, anchor: 'end', bx1: p.cx - p.rad * 0.7 - 7 - tw, by1: p.cy - p.rad * 0.75 - 14, bx2: p.cx - p.rad * 0.7 - 3, by2: p.cy - p.rad * 0.75 - 1.5 },
-        ];
-        const hit = candidates.find(c => !hitsObstacle(c.bx1, c.by1, c.bx2, c.by2, p.r.model));
-        if (hit) {
-          labelMap.set(p.r.model, { text: txt, x: hit.x, y: hit.y, anchor: hit.anchor });
-          obstacles.push({ kind: 'rect', x1: hit.bx1 - 2, y1: hit.by1 - 1, x2: hit.bx2 + 2, y2: hit.by2 + 1 });
-        }
-      }
-
-      const zOrdered = [...positioned].sort((a, b) => b.rad - a.rad);
+      const {
+        H, padL, padT, plotW, plotH, inL, inT, domW, domH,
+        rawPowMin, rawPowMax, minY, maxY, medX, medY, totalBubbleTokens, xPowerTicks,
+        agentCols, positioned, qPills, labelMap, zOrdered,
+      } = bubbleGeom;
       const hoveredNode = activeRow ? positioned.find(p => p.r.model === activeRow.model) : null;
 
       return h('section', { className: 'tu-card tu-bento-card', style: { justifyContent: 'space-between' } },
@@ -3032,7 +3190,7 @@ window.__ModuleLoader__.load({
             return h('g', {
               key: p.r.model,
               'data-model-tone': p.r.model,
-              style: { cursor: 'pointer', opacity: dimmed ? 0.32 : 1, transition: 'opacity 150ms var(--tu-ease)' },
+              style: { cursor: 'pointer', opacity: dimmed ? 0.32 : undefined, transition: 'opacity 150ms var(--tu-ease)' },
               onMouseEnter: () => setBubbleHover(p.r),
               onClick: e => toggleBubblePin(e, p.r),
               onDoubleClick: e => { e.stopPropagation(); setPinnedModel(null); hover?.set?.({ model: null }); actions.pickModel(p.r.model); },
@@ -3099,7 +3257,7 @@ window.__ModuleLoader__.load({
                 Number.isFinite(hoveredNode.r.throughput) && hoveredNode.r.throughput > 0
                   ? h('div', { style: { display: 'flex', justifyContent: 'space-between' } },
                       h('span', { style: { color: C.muted } }, t('解码吞吐', 'Throughput')),
-                      h('span', { style: { color: ink(COOL_PALETTE[1], 74) } }, tpsFmt(hoveredNode.r.throughput)))
+                      h('span', { style: { color: 'var(--tu-cool2-ink)' } }, tpsFmt(hoveredNode.r.throughput)))
                   : null,
                 h('div', { style: { display: 'flex', justifyContent: 'space-between' } },
                   h('span', { style: { color: C.muted } }, t('消息轮次', 'Messages')),
@@ -3134,9 +3292,10 @@ window.__ModuleLoader__.load({
         const offset = `${(-start * circ).toFixed(2)}`;
         const isHov = opts.hoverKey && opts.hoverKey === it.key;
         const dimmed = opts.hoverKey && !isHov;
+        const arcCls = opts.arcClass || 'tu-arc';
         return h('circle', {
           key: it.key,
-          className: 'tu-arc',
+          className: arcCls,
           cx,
           cy,
           r,
@@ -3148,7 +3307,7 @@ window.__ModuleLoader__.load({
           transform: `rotate(-90 ${cx} ${cy})`,
           style: {
             cursor: (it.onClick || it.onDoubleClick) ? 'pointer' : undefined,
-            opacity: dimmed ? 0.3 : 1,
+            opacity: dimmed ? 0.3 : undefined,
             strokeDasharray: dash,
             strokeDashoffset: offset,
           },
@@ -3178,6 +3337,90 @@ window.__ModuleLoader__.load({
       const hasExec = Boolean(tbd && (tbd.ttftMs + tbd.reasoningMs + tbd.textMs + tbd.toolArgMs + tbd.toolsMs > 0 || topTools.length > 0));
       const hasMatrix = matrixData.agents.length >= 1 && matrixData.models.length >= 1;
 
+      const toggleWorkspace = useEvent(wKey => {
+        const isSame = workspaceFilter && String(workspaceFilter).toLowerCase() === String(wKey).toLowerCase();
+        const next = isSame ? '' : wKey;
+        setWorkspaceFilter(next);
+        if (next) actions?.focusSection?.('tu-sec-tasks');
+      });
+
+      const togglePinWs = useEvent(wKey => {
+        setPinnedWs(prev => prev === wKey ? null : wKey);
+        setHoveredWs(wKey);
+      });
+
+      const hoverWs = useEvent(wKey => {
+        if (!pinnedWs) setHoveredWs(wKey);
+      });
+
+      const wsGeom = useMemo(() => {
+        if (!workspaces.length) return null;
+        let wsTotal = 0;
+        let wsCostTotal = 0;
+        for (const w of workspaces) {
+          wsTotal += w.totalTokens || 0;
+          if (w.cost > 0) wsCostTotal += w.cost;
+        }
+        wsTotal = wsTotal || 1;
+        const tokMasterSlices = workspaces.slice(0, 7).map((w, idx) => ({
+          key: w.workspaceKey,
+          value: w.totalTokens || 0,
+          color: colorForCoolEntity(w.label || w.workspaceKey, idx),
+          onHover: () => hoverWs(w.workspaceKey),
+          onClick: () => togglePinWs(w.workspaceKey),
+          onDoubleClick: () => toggleWorkspace(w.workspaceKey),
+        }));
+        let tailTok = 0;
+        for (let i = 7; i < workspaces.length; i++) tailTok += workspaces[i].totalTokens || 0;
+        if (tailTok > 0) tokMasterSlices.push({ key: '__other_tok', value: tailTok, color: TONE[3] });
+
+        const costMasterSlices = wsCostTotal > 0
+          ? workspaces.slice(0, 7).map((w, idx) => ({
+              key: w.workspaceKey,
+              value: w.cost > 0 ? w.cost : 0,
+              color: colorForCoolEntity(w.label || w.workspaceKey, idx),
+              onHover: () => hoverWs(w.workspaceKey),
+              onClick: () => togglePinWs(w.workspaceKey),
+              onDoubleClick: () => toggleWorkspace(w.workspaceKey),
+            }))
+          : EMPTY;
+        if (wsCostTotal > 0) {
+          let tailCost = 0;
+          for (let i = 7; i < workspaces.length; i++) tailCost += workspaces[i].cost > 0 ? workspaces[i].cost : 0;
+          if (tailCost > 0) costMasterSlices.push({ key: '__other_cost', value: tailCost, color: TONE[3] });
+        }
+
+        const cards = workspaces.map((w, idx) => {
+          const share = (w.totalTokens || 0) / wsTotal;
+          const wsCol = colorForCoolEntity(w.label || w.workspaceKey, idx);
+          const byClientEntries = w.byClient && Object.keys(w.byClient).length > 0
+            ? Object.entries(w.byClient).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+            : (w.clients || ['dsh']).map((cName, ci) => [cName, ci === 0 ? (w.totalTokens || 1) : 0]).filter(([, v]) => v > 0);
+          const outerAgentSlices = byClientEntries.map(([cName, val]) => ({
+            key: `ag-${cName}`,
+            value: val,
+            color: clientColorMap.get(cName) || colorForAgent(cName),
+          }));
+          const tbt = w.tokensByType || {};
+          const cacheTok = (tbt.cacheRead || 0) + (tbt.cacheWrite || 0);
+          const inTok = tbt.input || 0;
+          const outTok = (tbt.output || 0) + (tbt.reasoning || 0);
+          const typedSum = cacheTok + inTok + outTok;
+          const promptSum = inTok + cacheTok;
+          const wsHitRate = promptSum > 0 ? (tbt.cacheRead || 0) / promptSum : null;
+          const innerTypeSlices = typedSum > 0
+            ? [
+                { key: 'cache', value: cacheTok, color: TOKEN_COLORS.cacheRead },
+                { key: 'in', value: inTok, color: TOKEN_COLORS.input },
+                { key: 'out', value: outTok, color: TOKEN_COLORS.reasoning },
+              ]
+            : [{ key: 'fallback', value: 1, color: wsCol }];
+          return { w, share, wsCol, byClientEntries, outerAgentSlices, innerTypeSlices, wsHitRate };
+        });
+
+        return { wsTotal, wsCostTotal, tokMasterSlices, costMasterSlices, cards };
+      }, [workspaces, clientColorMap, hoverWs, togglePinWs, toggleWorkspace]);
+
       if (!workspaces.length && !hasExec && !hasMatrix) return null;
 
       const effTab = tab === 'execution' && hasExec
@@ -3190,50 +3433,13 @@ window.__ModuleLoader__.load({
               ? 'matrix'
               : 'execution';
 
-      const toggleWorkspace = wKey => {
-        const isSame = workspaceFilter && String(workspaceFilter).toLowerCase() === String(wKey).toLowerCase();
-        const next = isSame ? '' : wKey;
-        setWorkspaceFilter(next);
-        if (next) actions?.focusSection?.('tu-sec-tasks');
-      };
-
-      const togglePinWs = wKey => {
-        setPinnedWs(prev => prev === wKey ? null : wKey);
-        setHoveredWs(wKey);
-      };
-
       const workspaceView = (() => {
-        if (!workspaces.length) {
+        if (!wsGeom) {
           return h('p', { style: { color: C.muted, fontSize: 'var(--tu-fs-xs)', marginTop: 12 } }, t('当前筛选暂无项目目录归属记录。', 'No project workspace attribution in this window.'));
         }
-        const wsTotal = workspaces.reduce((s, w) => s + (w.totalTokens || 0), 0) || 1;
-        const wsCostTotal = workspaces.reduce((s, w) => s + (w.cost > 0 ? w.cost : 0), 0);
-        const visibleWs = wsExpanded ? workspaces : workspaces.slice(0, 6);
+        const { wsTotal, wsCostTotal, tokMasterSlices, costMasterSlices, cards } = wsGeom;
+        const visibleWs = wsExpanded ? cards : cards.slice(0, 6);
         const focusedWs = activeWs ? workspaces.find(w => w.workspaceKey === activeWs) : null;
-
-        const tokMasterSlices = workspaces.slice(0, 7).map((w, idx) => ({
-          key: w.workspaceKey,
-          value: w.totalTokens || 0,
-          color: colorForCoolEntity(w.label || w.workspaceKey, idx),
-          onHover: () => { if (!pinnedWs) setHoveredWs(w.workspaceKey); },
-          onClick: () => togglePinWs(w.workspaceKey),
-          onDoubleClick: () => toggleWorkspace(w.workspaceKey),
-        }));
-        const tailTok = workspaces.slice(7).reduce((s, w) => s + (w.totalTokens || 0), 0);
-        if (tailTok > 0) tokMasterSlices.push({ key: '__other_tok', value: tailTok, color: TONE[3] });
-
-        const costMasterSlices = wsCostTotal > 0
-          ? workspaces.slice(0, 7).map((w, idx) => ({
-              key: w.workspaceKey,
-              value: w.cost > 0 ? w.cost : 0,
-              color: colorForCoolEntity(w.label || w.workspaceKey, idx),
-              onHover: () => { if (!pinnedWs) setHoveredWs(w.workspaceKey); },
-              onClick: () => togglePinWs(w.workspaceKey),
-              onDoubleClick: () => toggleWorkspace(w.workspaceKey),
-            }))
-          : [];
-        const tailCost = wsCostTotal > 0 ? workspaces.slice(7).reduce((s, w) => s + (w.cost > 0 ? w.cost : 0), 0) : 0;
-        if (tailCost > 0) costMasterSlices.push({ key: '__other_cost', value: tailCost, color: TONE[3] });
 
         return h('div', {
           key: 'ws',
@@ -3278,7 +3484,7 @@ window.__ModuleLoader__.load({
               h('div', { style: { position: 'absolute', inset: 16, display: 'grid', placeItems: 'center', alignContent: 'center', textAlign: 'center', pointerEvents: 'none', lineHeight: 1.15 } },
                 h('strong', { style: { fontSize: 10.5, maxWidth: 54, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
                   focusedWs ? focusedWs.label : t('费用占比', 'Spend')),
-                h('span', { className: 'tu-num', style: { fontSize: 10, color: ink(C.spend, 76) } },
+                h('span', { className: 'tu-num', style: { fontSize: 10, color: 'var(--tu-spend-ink)' } },
                   focusedWs ? (focusedWs.cost > 0 ? shortCost(focusedWs.cost) : pct(0)) : shortCost(wsCostTotal))))
           : null,
 
@@ -3297,36 +3503,10 @@ window.__ModuleLoader__.load({
             gap: 8,
           },
         },
-        ...visibleWs.map((w, idx) => {
-          const share = (w.totalTokens || 0) / wsTotal;
-          const wsCol = colorForCoolEntity(w.label || w.workspaceKey, idx);
+        ...visibleWs.map(({ w, share, wsCol, byClientEntries, outerAgentSlices, innerTypeSlices, wsHitRate }) => {
           const isSel = Boolean(workspaceFilter && String(workspaceFilter).toLowerCase() === String(w.workspaceKey).toLowerCase());
           const isPinned = pinnedWs === w.workspaceKey;
           const isHov = activeWs === w.workspaceKey;
-
-          const byClientEntries = w.byClient && Object.keys(w.byClient).length > 0
-            ? Object.entries(w.byClient).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
-            : (w.clients || ['dsh']).map((cName, ci) => [cName, ci === 0 ? (w.totalTokens || 1) : 0]).filter(([, v]) => v > 0);
-          const outerAgentSlices = byClientEntries.map(([cName, val]) => ({
-            key: `ag-${cName}`,
-            value: val,
-            color: clientColorMap.get(cName) || colorForAgent(cName),
-          }));
-
-          const tbt = w.tokensByType || {};
-          const cacheTok = (tbt.cacheRead || 0) + (tbt.cacheWrite || 0);
-          const inTok = tbt.input || 0;
-          const outTok = (tbt.output || 0) + (tbt.reasoning || 0);
-          const typedSum = cacheTok + inTok + outTok;
-          const promptSum = (tbt.input || 0) + (tbt.cacheRead || 0) + (tbt.cacheWrite || 0);
-          const wsHitRate = promptSum > 0 ? (tbt.cacheRead || 0) / promptSum : null;
-          const innerTypeSlices = typedSum > 0
-            ? [
-                { key: 'cache', value: cacheTok, color: TOKEN_COLORS.cacheRead },
-                { key: 'in', value: inTok, color: TOKEN_COLORS.input },
-                { key: 'out', value: outTok, color: TOKEN_COLORS.reasoning },
-              ]
-            : [{ key: 'fallback', value: 1, color: wsCol }];
 
           return h('button', {
             key: w.workspaceKey,
@@ -3334,7 +3514,7 @@ window.__ModuleLoader__.load({
             'aria-pressed': isSel || isPinned,
             className: 'tu-ws-row',
             title: `${w.workspaceKey}\nTokens: ${compact(w.totalTokens)} (${pct(share)})` + (w.cost > 0 ? `\nEst. cost: ${cost(w.cost)}` : '') + `\n${t('单击锁定高亮 · 双击筛选下方任务卡片墙', 'Click to pin · Double-click to filter task cards')}`,
-            onMouseEnter: () => { if (!pinnedWs) setHoveredWs(w.workspaceKey); },
+            onMouseEnter: () => hoverWs(w.workspaceKey),
             onClick: () => togglePinWs(w.workspaceKey),
             onDoubleClick: () => toggleWorkspace(w.workspaceKey),
             style: {
@@ -3350,8 +3530,8 @@ window.__ModuleLoader__.load({
             h('svg', { width: RING.s.D, height: RING.s.D, viewBox: '0 0 54 54', 'aria-hidden': true },
               h('circle', { cx: 27, cy: 27, r: 22, className: 'tu-ring-track', strokeWidth: RING.s.sw }),
               h('circle', { cx: 27, cy: 27, r: 15, className: 'tu-ring-track', strokeWidth: 3.6 }),
-              ...buildRingArcs(outerAgentSlices, 22, 27, 27, RING.s.sw, 1.1),
-              ...buildRingArcs(innerTypeSlices, 15, 27, 27, 3.6, 0.9)),
+              ...buildRingArcs(outerAgentSlices, 22, 27, 27, RING.s.sw, 1.1, { arcClass: 'tu-arc-static' }),
+              ...buildRingArcs(innerTypeSlices, 15, 27, 27, 3.6, 0.9, { arcClass: 'tu-arc-static' })),
             h('span', {
               className: 'tu-num',
               style: { position: 'absolute', fontSize: 10, fontWeight: 600, color: C.text, pointerEvents: 'none' },
@@ -3367,7 +3547,7 @@ window.__ModuleLoader__.load({
                 : null),
             h('div', { className: 'tu-num', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 7px', fontSize: 'var(--tu-fs-xs)' } },
               h('strong', null, compact(w.totalTokens)),
-              w.cost > 0 ? h('span', { style: { color: ink(C.spend, 76), fontWeight: 600, fontSize: 'var(--tu-fs-1)' } }, shortCost(w.cost)) : null,
+              w.cost > 0 ? h('span', { style: { color: 'var(--tu-spend-ink)', fontWeight: 600, fontSize: 'var(--tu-fs-1)' } }, shortCost(w.cost)) : null,
               wsHitRate != null && wsHitRate > 0
                 ? h('span', { style: { color: C.muted, fontSize: 11 } }, t(`缓 ${Math.round(wsHitRate * 100)}%`, `Hit ${Math.round(wsHitRate * 100)}%`))
                 : null),
@@ -3520,6 +3700,127 @@ window.__ModuleLoader__.load({
         effTab === 'workspaces' ? workspaceView : effTab === 'matrix' ? matrixView : executionView);
     });
 
+    const TaskCard = memo(function TaskCard({
+      tk, cardKey, isExp, tc, maxTok, filteredTokSum, dimmedByOverview, staticArcs, onToggleExpand, onPickWorkspace,
+    }) {
+      const scaleRatio = maxTok > 0 ? Math.max(0.05, Math.min(1, (tk.totalTokens || 0) / maxTok)) : 0.05;
+      const shareRatio = (tk.totalTokens || 0) / filteredTokSum;
+      const displayTitle = prettyTaskTitle(tk);
+      const unitPrice = tk.totalTokens > 0 && tk.cost > 0 ? (tk.cost / tk.totalTokens) * 1e6 : null;
+
+      const tkCache = (tk.cacheRead || 0) + (tk.cacheWrite || 0);
+      const tkIn = tk.input || 0;
+      const tkOut = tk.output || 0;
+      const tkReas = tk.reasoning || 0;
+      const tkTypedSum = tkCache + tkIn + tkOut + tkReas;
+      const outerSlices = tkTypedSum > 0
+        ? [
+            { key: 'cache', value: tkCache, color: TOKEN_COLORS.cacheRead },
+            { key: 'in', value: tkIn, color: TOKEN_COLORS.input },
+            { key: 'out', value: tkOut, color: TOKEN_COLORS.output },
+            { key: 'reas', value: tkReas, color: TOKEN_COLORS.reasoning },
+          ]
+        : [{ key: 'total', value: Math.max(1, tk.totalTokens || 1), color: tc }];
+
+      const innerLoad = tk.contextRatio != null ? Math.max(0.06, Math.min(1, tk.contextRatio)) : scaleRatio;
+      const innerCirc = 2 * Math.PI * 15;
+      const innerDash = `${(innerLoad * innerCirc).toFixed(2)} ${innerCirc.toFixed(2)}`;
+      const centerRingText = shareRatio < 0.01 ? '<1%' : `${Math.round(shareRatio * 100)}%`;
+      const arcClass = staticArcs ? 'tu-arc-static' : 'tu-arc';
+
+      return h('div', {
+        className: 'tu-task-card',
+        role: 'button',
+        tabIndex: 0,
+        'aria-expanded': isExp,
+        onClick: () => onToggleExpand(cardKey),
+        onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleExpand(cardKey); } },
+        style: { cursor: 'pointer', borderColor: isExp ? C.accent : undefined, opacity: dimmedByOverview ? 0.36 : undefined },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 } },
+        // Embedded 54x54 Concentric Dual Ring per Task Card
+        h('div', { style: { position: 'relative', width: RING.s.D, height: RING.s.D, flex: `0 0 ${RING.s.D}px`, display: 'grid', placeItems: 'center' } },
+          h('svg', { width: RING.s.D, height: RING.s.D, viewBox: '0 0 54 54', 'aria-hidden': true },
+            h('circle', { cx: 27, cy: 27, r: 22, className: 'tu-ring-track', strokeWidth: RING.s.sw }),
+            h('circle', { cx: 27, cy: 27, r: 15, className: 'tu-ring-track', strokeWidth: 3.6 }),
+            ...buildRingArcs(outerSlices, 22, 27, 27, RING.s.sw, 1.0, { arcClass }),
+            h('circle', {
+              className: arcClass,
+              'data-agent-tone': tk.client,
+              cx: 27, cy: 27, r: 15, fill: 'none',
+              stroke: tc,
+              strokeWidth: 3.6,
+              strokeLinecap: 'round',
+              strokeDasharray: innerDash,
+              transform: 'rotate(-90 27 27)',
+              style: { strokeDasharray: innerDash },
+            })),
+          h('span', { className: 'tu-num', style: { position: 'absolute', fontSize: 9.5, fontWeight: 600, color: C.text, pointerEvents: 'none' } }, centerRingText)),
+
+        // Task Metadata & Primary Readout
+        h('div', { style: { flex: 1, minWidth: 0, display: 'grid', gap: 4 } },
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 } },
+              h('span', { 'data-agent-tone': tk.client, style: { fontSize: 'var(--tu-fs-1)', fontWeight: 600, padding: '0 6px', borderRadius: 999, background: soft(tc, 14), color: ink(tc, 76), flexShrink: 0 } }, String(tk.client || '').toUpperCase()),
+              tk.isSubagent ? h('span', { className: 'tu-pill-xs', style: { background: 'var(--tu-reas-soft)', color: 'var(--tu-reas-ink)' } }, t('子代理', 'SUB')) : null,
+              tk.contextRatio != null ? h('span', { className: 'tu-num', title: t('峰值上下文窗口占用率', 'Context window load'), style: { fontSize: 'var(--tu-fs-1)', color: tk.contextRatio > 0.8 ? 'var(--tu-warn-ink)' : C.muted } }, `CTX ${Math.round(tk.contextRatio * 100)}%`) : null),
+            h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, tk.model)),
+          h('div', { style: { fontWeight: 600, fontSize: 'var(--tu-fs-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: tk.title }, displayTitle),
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+            tk.cwd
+              ? tk.workspaceKey
+                ? h('button', {
+                    type: 'button',
+                    onClick: e => { e.stopPropagation(); onPickWorkspace(tk.workspaceKey); },
+                    title: t(`点击仅看该项目任务：${tk.cwd}`, `Filter tasks by workspace: ${tk.cwd}`),
+                    style: { background: C.s2, border: '1px solid ' + C.border, borderRadius: 6, padding: '0 6px', textAlign: 'left', font: 'inherit', fontSize: 11, color: C.muted, cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+                  }, shortPath(tk.cwd))
+                : h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: tk.cwd }, shortPath(tk.cwd))
+              : h('span', null),
+            h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-2)' } },
+              valUnit(compact(tk.totalTokens), 'tok'),
+              Number.isFinite(tk.cost) && tk.cost > 0
+                ? h('small', { style: { color: 'var(--tu-spend-ink)', fontWeight: 600, marginLeft: 6 } }, shortCost(tk.cost))
+                : null)))),
+
+      isExp
+        ? h('div', {
+            className: 'tu-enter tu-well tu-num',
+            style: { fontSize: 'var(--tu-fs-1)', color: C.muted, padding: '6px 9px', display: 'grid', gap: 4 },
+          },
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8 } },
+            h('span', { className: 'tu-mono' }, `ID: ${String(tk.id || '').slice(0, 14)}` + (String(tk.id || '').length > 14 ? '…' : '')),
+            tk.updatedAt ? h('span', null, time(tk.updatedAt)) : null),
+          tkTypedSum > 0
+            ? h('div', { className: 'tu-meter' },
+                ...[
+                  [tkCache, TOKEN_COLORS.cacheRead],
+                  [tkIn, TOKEN_COLORS.input],
+                  [tkOut, TOKEN_COLORS.output],
+                  [tkReas, TOKEN_COLORS.reasoning],
+                ].map(([v, c], bi) => v > 0 ? h('div', { key: bi, style: { width: `${Math.max(2, (v / tkTypedSum) * 100)}%`, background: c } }) : null))
+            : null,
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '2px 8px' } },
+            tk.cacheRead > 0 ? h('span', null, dot(TOKEN_COLORS.cacheRead), `${t('缓存', 'Cache')} ${compact(tk.cacheRead)}`) : null,
+            tk.input > 0 ? h('span', null, dot(TOKEN_COLORS.input), `${t('输入', 'In')} ${compact(tk.input)}`) : null,
+            tk.output > 0 ? h('span', null, dot(TOKEN_COLORS.output), `${t('输出', 'Out')} ${compact(tk.output)}`) : null,
+            tk.reasoning > 0 ? h('span', null, dot(TOKEN_COLORS.reasoning), `${t('推理', 'Reas')} ${compact(tk.reasoning)}`) : null),
+          unitPrice != null || Number.isFinite(tk.avgTtftMs)
+            ? h('div', { style: { display: 'flex', gap: 10 } },
+                unitPrice != null ? h('span', null, `${t('单价', 'Rate')} ${unitPriceFmt(unitPrice)}`) : null,
+                Number.isFinite(tk.avgTtftMs) ? h('span', null, `TTFT ${(tk.avgTtftMs / 1000).toFixed(2)}s`) : null)
+            : null)
+        : null,
+
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 'var(--tu-fs-1)', color: C.muted, paddingTop: 4, borderTop: '1px solid ' + C.border } },
+        h('span', { className: 'tu-num' }, [
+          Number.isFinite(tk.outputTps) ? tpsFmt(tk.outputTps) : null,
+          tk.wallMs > 0 ? durFmt(tk.wallMs) : null,
+          tk.steps > 0 ? `${tk.steps} steps` : (tk.turns > 0 ? `${tk.turns}t` : null),
+        ].filter(Boolean).join(' · ') || relTime(tk.updatedAt)),
+        h('span', { style: { color: C.ink3 } }, isExp ? t('收起 ▴', 'Less ▴') : t('详情 ▾', 'Inspect ▾'))));
+    });
+
     const TaskStream = memo(function TaskStream({ tasks, clientFilter, workspaceFilter, setWorkspaceFilter, clientColorMap }) {
       const [taskQuery, setTaskQuery] = useState('');
       const [taskClientFilter, setTaskClientFilter] = useState('all');
@@ -3545,6 +3846,8 @@ window.__ModuleLoader__.load({
 
       const activeClientPill = taskClientFilter !== 'all' && taskClients.some(([c]) => c === taskClientFilter) ? taskClientFilter : 'all';
       const hasTaskCost = useMemo(() => tasks.some(tk => Number.isFinite(tk?.cost) && tk.cost > 0), [tasks]);
+      const hasTaskTps = useMemo(() => tasks.some(tk => Number.isFinite(tk?.outputTps) && tk.outputTps > 0), [tasks]);
+      const effTaskSort = taskSort === 'tps' && !hasTaskTps ? 'tokens' : (taskSort === 'cost' && !hasTaskCost ? 'tokens' : taskSort);
       const wsFilterLower = workspaceFilter ? String(workspaceFilter).toLowerCase() : '';
 
       const filtered = useMemo(() => {
@@ -3554,22 +3857,33 @@ window.__ModuleLoader__.load({
           .filter(tk => !wsFilterLower || String(tk.workspaceKey || '').toLowerCase() === wsFilterLower)
           .filter(tk => !q || [tk.title, tk.cwd, tk.model, tk.client].some(v => String(v || '').toLowerCase().includes(q)))
           .sort((a, b) => {
-            if (taskSort === 'cost') return (b.cost ?? -1) - (a.cost ?? -1) || (b.totalTokens || 0) - (a.totalTokens || 0);
-            if (taskSort === 'recent') return (b.updatedAt || 0) - (a.updatedAt || 0);
-            if (taskSort === 'tps') return (b.outputTps ?? -1) - (a.outputTps ?? -1);
+            if (effTaskSort === 'cost') return (b.cost ?? -1) - (a.cost ?? -1) || (b.totalTokens || 0) - (a.totalTokens || 0);
+            if (effTaskSort === 'recent') return (b.updatedAt || 0) - (a.updatedAt || 0) || (b.totalTokens || 0) - (a.totalTokens || 0);
+            if (effTaskSort === 'tps') return (b.outputTps ?? -1) - (a.outputTps ?? -1) || (b.totalTokens || 0) - (a.totalTokens || 0);
             return (b.totalTokens || 0) - (a.totalTokens || 0);
           });
-      }, [tasks, activeClientPill, wsFilterLower, deferredQuery, taskSort]);
+      }, [tasks, activeClientPill, wsFilterLower, deferredQuery, effTaskSort]);
 
-      const visible = showAll ? filtered.slice(0, 48) : filtered.slice(0, 6);
-      const maxTok = filtered.reduce((mx, tk) => Math.max(mx, tk.totalTokens || 0), 1);
-      const filteredTokSum = filtered.reduce((s, tk) => s + (tk.totalTokens || 0), 0) || 1;
+      const visible = useMemo(() => (showAll ? filtered.slice(0, 48) : filtered.slice(0, 6)), [filtered, showAll]);
+      const { maxTok, filteredTokSum } = useMemo(() => {
+        let mx = 1;
+        let sum = 0;
+        for (const tk of filtered) {
+          const v = tk.totalTokens || 0;
+          if (v > mx) mx = v;
+          sum += v;
+        }
+        return { maxTok: mx, filteredTokSum: sum || 1 };
+      }, [filtered]);
+      const onToggleExpand = useCallback(cardKey => setExpandedKey(prev => prev === cardKey ? null : cardKey), []);
+      const onPickWorkspace = useCallback(wsKey => setWorkspaceFilter(prev => String(prev).toLowerCase() === String(wsKey).toLowerCase() ? '' : wsKey), [setWorkspaceFilter]);
+      const useStaticTaskArcs = true;
       const hasLocalLens = activeClientPill !== 'all' || Boolean(workspaceFilter) || Boolean(deferredQuery.trim());
       const sortOptions = [
         ['tokens', t('按用量', 'By tokens')],
-        ...(hasTaskCost ? [['cost', t('按费用', 'By cost')]] : []),
+        ...(hasTaskCost ? [['cost', t('按费用', 'By cost')]] : EMPTY),
         ['recent', t('按最近', 'Recent')],
-        ['tps', t('按吞吐', 'By speed')],
+        ...(hasTaskTps ? [['tps', t('按吞吐', 'By speed')]] : EMPTY),
       ];
 
       // Build Task Overview Dual Rings (Agent Mix Ring + Token Type / Origin Ring) when >=2 sessions exist
@@ -3672,7 +3986,7 @@ window.__ModuleLoader__.load({
                   className: 'tu-btn tu-btn-active',
                   onClick: () => setWorkspaceFilter(''),
                   style: { padding: '2px 8px', borderRadius: 999 },
-                }, t(`仅项目: ${workspaceFilter.split('/').pop()} ×`, `Project: ${workspaceFilter.split('/').pop()} ×`))
+                }, t(`仅项目: ${workspaceFilter.split('/').filter(Boolean).pop() || workspaceFilter} ×`, `Project: ${workspaceFilter.split('/').filter(Boolean).pop() || workspaceFilter} ×`))
               : null),
           h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
             h('input', {
@@ -3683,130 +3997,25 @@ window.__ModuleLoader__.load({
               className: 'tu-btn',
               style: { padding: '4px 9px', minWidth: 160 },
             }),
-            h(Segmented, { options: sortOptions, value: taskSort, onChange: setTaskSort, ariaLabel: t('任务排序方式', 'Task sort order') }))),
+            h(Segmented, { options: sortOptions, value: effTaskSort, onChange: setTaskSort, ariaLabel: t('任务排序方式', 'Task sort order') }))),
         taskOverviewWell,
         visible.length
           ? h('div', { className: 'tu-tasks' },
               ...visible.map(tk => {
                 const cardKey = tk.client + ':' + tk.id;
-                const isExp = expandedKey === cardKey;
-                const tc = clientColorMap.get(tk.client) || colorForAgent(tk.client);
-                const scaleRatio = maxTok > 0 ? Math.max(0.05, Math.min(1, (tk.totalTokens || 0) / maxTok)) : 0.05;
-                const shareRatio = (tk.totalTokens || 0) / filteredTokSum;
-                const displayTitle = prettyTaskTitle(tk);
-                const unitPrice = tk.totalTokens > 0 && tk.cost > 0 ? (tk.cost / tk.totalTokens) * 1e6 : null;
-
-                // Outer ring: per-task token composition (Cache / Input / Output / Reasoning)
-                const tkCache = (tk.cacheRead || 0) + (tk.cacheWrite || 0);
-                const tkIn = tk.input || 0;
-                const tkOut = tk.output || 0;
-                const tkReas = tk.reasoning || 0;
-                const tkTypedSum = tkCache + tkIn + tkOut + tkReas;
-                const outerSlices = tkTypedSum > 0
-                  ? [
-                      { key: 'cache', value: tkCache, color: TOKEN_COLORS.cacheRead },
-                      { key: 'in', value: tkIn, color: TOKEN_COLORS.input },
-                      { key: 'out', value: tkOut, color: TOKEN_COLORS.output },
-                      { key: 'reas', value: tkReas, color: TOKEN_COLORS.reasoning },
-                    ]
-                  : [{ key: 'total', value: Math.max(1, tk.totalTokens || 1), color: tc }];
-
-                // Inner ring: context load (when known) or relative scale vs peak session
-                const innerLoad = tk.contextRatio != null ? Math.max(0.06, Math.min(1, tk.contextRatio)) : scaleRatio;
-                const innerCirc = 2 * Math.PI * 15;
-                const innerDash = `${(innerLoad * innerCirc).toFixed(2)} ${innerCirc.toFixed(2)}`;
-                const centerRingText = shareRatio < 0.01 ? '<1%' : `${Math.round(shareRatio * 100)}%`;
-
-                const dimmedByOverview = pinnedTaskAgent && pinnedTaskAgent !== tk.client;
-
-                return h('div', {
+                return h(TaskCard, {
                   key: cardKey,
-                  className: 'tu-task-card',
-                  onClick: () => setExpandedKey(prev => prev === cardKey ? null : cardKey),
-                  style: { cursor: 'pointer', borderColor: isExp ? C.accent : undefined, opacity: dimmedByOverview ? 0.36 : 1 },
-                },
-                h('div', { style: { display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 } },
-                  // Embedded 54x54 Concentric Dual Ring per Task Card
-                  h('div', { style: { position: 'relative', width: RING.s.D, height: RING.s.D, flex: `0 0 ${RING.s.D}px`, display: 'grid', placeItems: 'center' } },
-                    h('svg', { width: RING.s.D, height: RING.s.D, viewBox: '0 0 54 54', 'aria-hidden': true },
-                      h('circle', { cx: 27, cy: 27, r: 22, className: 'tu-ring-track', strokeWidth: RING.s.sw }),
-                      h('circle', { cx: 27, cy: 27, r: 15, className: 'tu-ring-track', strokeWidth: 3.6 }),
-                      ...buildRingArcs(outerSlices, 22, 27, 27, RING.s.sw, 1.0),
-                      h('circle', {
-                        className: 'tu-arc',
-                        'data-agent-tone': tk.client,
-                        cx: 27, cy: 27, r: 15, fill: 'none',
-                        stroke: tc,
-                        strokeWidth: 3.6,
-                        strokeLinecap: 'round',
-                        strokeDasharray: innerDash,
-                        transform: 'rotate(-90 27 27)',
-                        style: { strokeDasharray: innerDash },
-                      })),
-                    h('span', { className: 'tu-num', style: { position: 'absolute', fontSize: 9.5, fontWeight: 600, color: C.text, pointerEvents: 'none' } }, centerRingText)),
-
-                  // Task Metadata & Primary Readout
-                  h('div', { style: { flex: 1, minWidth: 0, display: 'grid', gap: 4 } },
-                    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 } },
-                      h('div', { style: { display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 } },
-                        h('span', { 'data-agent-tone': tk.client, style: { fontSize: 'var(--tu-fs-1)', fontWeight: 600, padding: '0 6px', borderRadius: 999, background: soft(tc, 14), color: ink(tc, 76), flexShrink: 0 } }, String(tk.client || '').toUpperCase()),
-                        tk.isSubagent ? h('span', { style: { fontSize: 'var(--tu-fs-1)', padding: '0 5px', borderRadius: 999, background: soft(TOKEN_COLORS.reasoning, 14), color: ink(TOKEN_COLORS.reasoning, 74), flexShrink: 0 } }, t('子代理', 'SUB')) : null,
-                        tk.contextRatio != null ? h('span', { className: 'tu-num', title: t('峰值上下文窗口占用率', 'Context window load'), style: { fontSize: 'var(--tu-fs-1)', color: tk.contextRatio > 0.8 ? ink(C.warn, 76) : C.muted } }, `CTX ${Math.round(tk.contextRatio * 100)}%`) : null),
-                      h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, tk.model)),
-                    h('div', { style: { fontWeight: 600, fontSize: 'var(--tu-fs-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: tk.title }, displayTitle),
-                    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
-                      tk.cwd
-                        ? tk.workspaceKey
-                          ? h('button', {
-                              type: 'button',
-                              onClick: e => { e.stopPropagation(); setWorkspaceFilter(prev => String(prev).toLowerCase() === String(tk.workspaceKey).toLowerCase() ? '' : tk.workspaceKey); },
-                              title: t(`点击仅看该项目任务：${tk.cwd}`, `Filter tasks by workspace: ${tk.cwd}`),
-                              style: { background: C.s2, border: '1px solid ' + C.border, borderRadius: 6, padding: '0 6px', textAlign: 'left', font: 'inherit', fontSize: 11, color: C.muted, cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-                            }, shortPath(tk.cwd))
-                          : h('span', { style: { fontSize: 'var(--tu-fs-1)', color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: tk.cwd }, shortPath(tk.cwd))
-                        : h('span', null),
-                      h('span', { className: 'tu-num', style: { fontSize: 'var(--tu-fs-2)' } },
-                        valUnit(compact(tk.totalTokens), 'tok'),
-                        Number.isFinite(tk.cost) && tk.cost > 0
-                          ? h('small', { style: { color: ink(C.spend, 76), fontWeight: 600, marginLeft: 6 } }, shortCost(tk.cost))
-                          : null)))),
-
-                isExp
-                  ? h('div', {
-                      className: 'tu-enter tu-well tu-num',
-                      style: { fontSize: 'var(--tu-fs-1)', color: C.muted, padding: '6px 9px', display: 'grid', gap: 4 },
-                    },
-                    h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8 } },
-                      h('span', { className: 'tu-mono' }, `ID: ${String(tk.id || '').slice(0, 14)}` + (String(tk.id || '').length > 14 ? '…' : '')),
-                      tk.updatedAt ? h('span', null, time(tk.updatedAt)) : null),
-                    tkTypedSum > 0
-                      ? h('div', { className: 'tu-meter' },
-                          ...[
-                            [tkCache, TOKEN_COLORS.cacheRead],
-                            [tkIn, TOKEN_COLORS.input],
-                            [tkOut, TOKEN_COLORS.output],
-                            [tkReas, TOKEN_COLORS.reasoning],
-                          ].map(([v, c], bi) => v > 0 ? h('div', { key: bi, style: { width: `${Math.max(2, (v / tkTypedSum) * 100)}%`, background: c } }) : null))
-                      : null,
-                    h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '2px 8px' } },
-                      tk.cacheRead > 0 ? h('span', null, dot(TOKEN_COLORS.cacheRead), `${t('缓存', 'Cache')} ${compact(tk.cacheRead)}`) : null,
-                      tk.input > 0 ? h('span', null, dot(TOKEN_COLORS.input), `${t('输入', 'In')} ${compact(tk.input)}`) : null,
-                      tk.output > 0 ? h('span', null, dot(TOKEN_COLORS.output), `${t('输出', 'Out')} ${compact(tk.output)}`) : null,
-                      tk.reasoning > 0 ? h('span', null, dot(TOKEN_COLORS.reasoning), `${t('推理', 'Reas')} ${compact(tk.reasoning)}`) : null),
-                    unitPrice != null || Number.isFinite(tk.avgTtftMs)
-                      ? h('div', { style: { display: 'flex', gap: 10 } },
-                          unitPrice != null ? h('span', null, `${t('单价', 'Rate')} ${unitPriceFmt(unitPrice)}`) : null,
-                          Number.isFinite(tk.avgTtftMs) ? h('span', null, `TTFT ${(tk.avgTtftMs / 1000).toFixed(2)}s`) : null)
-                      : null)
-                  : null,
-
-                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 'var(--tu-fs-1)', color: C.muted, paddingTop: 4, borderTop: '1px solid ' + C.border } },
-                  h('span', { className: 'tu-num' }, [
-                    Number.isFinite(tk.outputTps) ? tpsFmt(tk.outputTps) : null,
-                    tk.wallMs > 0 ? durFmt(tk.wallMs) : null,
-                    tk.steps > 0 ? `${tk.steps} steps` : (tk.turns > 0 ? `${tk.turns}t` : null),
-                  ].filter(Boolean).join(' · ') || relTime(tk.updatedAt)),
-                  h('span', { style: { color: C.ink3 } }, isExp ? t('收起 ▴', 'Less ▴') : t('详情 ▾', 'Inspect ▾'))));
+                  tk,
+                  cardKey,
+                  isExp: expandedKey === cardKey,
+                  tc: clientColorMap.get(tk.client) || colorForAgent(tk.client),
+                  maxTok,
+                  filteredTokSum,
+                  dimmedByOverview: Boolean(pinnedTaskAgent && pinnedTaskAgent !== tk.client),
+                  staticArcs: useStaticTaskArcs,
+                  onToggleExpand,
+                  onPickWorkspace,
+                });
               }))
           : h('p', { style: { color: C.muted, fontSize: 'var(--tu-fs-xs)', margin: 0 } },
               hasLocalLens
@@ -3847,7 +4056,7 @@ window.__ModuleLoader__.load({
           key: cName,
           type: 'button',
           className: 'tu-btn',
-          'aria-pressed': false,
+          'aria-pressed': checked,
           onClick: () => {
             setDraftScopeMode('custom');
             setDraftScopeClients(prev => prev.includes(cName) ? prev.filter(x => x !== cName) : [...prev, cName]);
@@ -3975,7 +4184,12 @@ window.__ModuleLoader__.load({
                     const isErr = Boolean(s?.error);
                     const isOk = Boolean(s?.observed) && !isErr;
                     const sc = isErr ? C.error : isOk ? C.ok : C.muted;
-                    const stText = isErr ? cleanErrMsg(s.error.message || s.error) : isOk ? t('已观测', 'Observed') : String(s?.status ?? s?.state ?? t('空闲', 'Idle'));
+                    const rawSt = String(s?.status ?? s?.state ?? '');
+                    const stText = isErr
+                      ? cleanErrMsg(s.error.message || s.error)
+                      : isOk
+                        ? t('已观测', 'Observed')
+                        : (!rawSt || rawSt.toLowerCase() === 'idle' ? t('空闲', 'Idle') : rawSt);
                     return h('button', {
                       key: optionValue(s) || i,
                       type: 'button',
@@ -4001,7 +4215,7 @@ window.__ModuleLoader__.load({
               ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } },
                   ...errors.map(([key, value]) => h('span', {
                     key,
-                    style: { fontSize: 'var(--tu-fs-xs)', color: ink(C.error, 76), padding: '2px 8px', borderRadius: 6, background: soft(C.error, 12) },
+                    style: { fontSize: 'var(--tu-fs-xs)', color: 'var(--tu-err-ink)', padding: '2px 8px', borderRadius: 6, background: 'var(--tu-err-soft)' },
                   }, `${key}: ${cleanErrMsg(value)}`)))
               : null,
             sourceProbe?.error ? h('div', { style: { color: C.error, fontSize: 'var(--tu-fs-xs)' } }, String(sourceProbe.error)) : null,
@@ -4026,19 +4240,31 @@ window.__ModuleLoader__.load({
     // 6. Main Studio Page Controller (`UsagePage`)
     // =========================================================================
     const initialFilters = { client: 'all', model: 'all', range: 'today', since: '', until: '' };
+    const initialSig = querySignature(initialFilters);
+    const localDayKey = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    // Single-entry in-window snapshot so switching sidebar panels re-hydrates in 0ms without flashing "Checking cache…"
+    let lastViewSnapshot = null;
 
     function UsagePage() {
+      const initDay = localDayKey();
+      const initHit = lastViewSnapshot && lastViewSnapshot.sig === initialSig && lastViewSnapshot.day === initDay ? lastViewSnapshot : null;
       // Preserve first 10 state slots for deterministic unit-test state seeding
       const [filters, setFilters] = useState(initialFilters);
-      const [applied, setApplied] = useState(null);
-      const [data, setData] = useState(null);
+      const [applied, setApplied] = useState(() => (initHit ? initialFilters : null));
+      const [data, setData] = useState(() => (initHit ? initHit.data : null));
       const [catalog, setCatalog] = useState({ clients: [], models: [] });
       const [sourceProbe, setSourceProbe] = useState(null);
       const [error, setError] = useState('');
       const [busy, setBusy] = useState(false);
       const [validation, setValidation] = useState('');
-      const [sequence] = useState(() => ({ current: 0 }));
-      const [checkingCache, setCheckingCache] = useState(true);
+      const [sequence] = useState(() => ({
+        current: 0,
+        etagCache: initHit?.etag ? new Map([[initHit.sig, { etag: initHit.etag, data: initHit.data }]]) : undefined,
+      }));
+      const [checkingCache, setCheckingCache] = useState(() => !initHit);
 
       const [groupFamily, setGroupFamily] = useState(false);
       const [modelRankBy, setModelRankBy] = useState('tokens');
@@ -4071,7 +4297,7 @@ window.__ModuleLoader__.load({
       const rootRef = useRef(null);
       const prevRangeRef = useRef({ range: 'today', since: '', until: '' });
       const drilledDayRef = useRef('');
-      const refreshClickTimerRef = useRef(null);
+      const focusRafRef = useRef(0);
       const refreshMenuRef = useRef(null);
 
       useHostTheme(rootRef, themePref);
@@ -4090,9 +4316,18 @@ window.__ModuleLoader__.load({
       }), [hover]);
 
       const focusSection = useCallback(secId => {
-        const root = rootRef.current;
-        const target = root?.querySelector?.(`#${secId}`);
-        target?.scrollIntoView?.({ behavior: REDUCED_MOTION.matches ? 'auto' : 'smooth', block: 'nearest' });
+        const run = () => {
+          focusRafRef.current = 0;
+          const root = rootRef.current;
+          const target = root?.querySelector?.(`#${secId}`);
+          target?.scrollIntoView?.({ behavior: REDUCED_MOTION.matches ? 'auto' : 'smooth', block: 'nearest' });
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          if (focusRafRef.current && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(focusRafRef.current);
+          focusRafRef.current = requestAnimationFrame(run);
+        } else {
+          run();
+        }
       }, []);
 
       const stopQuery = (stopPoll = false) => {
@@ -4101,6 +4336,10 @@ window.__ModuleLoader__.load({
         sequence.controller?.abort();
         sequence.controller = null;
         if (stopPoll) {
+          sequence.pollController?.abort();
+          sequence.pollController = null;
+          sequence.syncController?.abort();
+          sequence.syncController = null;
           if (sequence.pollTimer) {
             clearInterval(sequence.pollTimer);
             sequence.pollTimer = null;
@@ -4109,10 +4348,22 @@ window.__ModuleLoader__.load({
             sequence.visCleanup();
             sequence.visCleanup = null;
           }
+          sequence.etagCache?.clear?.();
         }
         if (token) {
           fetch('/tokscale-usage/cancel?id=' + token, { method: 'POST', keepalive: true }).catch(() => {});
         }
+      };
+
+      const rememberEtag = (sig, etag, payload) => {
+        if (payload && sig === initialSig) {
+          lastViewSnapshot = { sig, day: localDayKey(), etag: etag || '', data: payload };
+        }
+        if (!etag || !payload) return;
+        if (!sequence.etagCache) sequence.etagCache = new Map();
+        sequence.etagCache.delete(sig);
+        sequence.etagCache.set(sig, { etag, data: payload });
+        while (sequence.etagCache.size > 4) sequence.etagCache.delete(sequence.etagCache.keys().next().value);
       };
 
       const mergeCatalogFromResult = result => {
@@ -4146,14 +4397,24 @@ window.__ModuleLoader__.load({
           if (refresh) params.set('refresh', 'true');
           params.set('rich', '1');
           const route = cacheOnly ? 'cached-report' : 'report';
-          const response = await fetch('/tokscale-usage/' + route + '?' + params.toString(), { cache: 'no-store', signal: controller.signal });
+          const qSig = querySignature(query);
+          const cachedHit = (!refresh && sequence.etagCache) ? sequence.etagCache.get(qSig) : null;
+          const fetchOpts = { cache: 'no-store', signal: controller.signal };
+          if (cachedHit?.etag) fetchOpts.headers = { 'if-none-match': cachedHit.etag };
+          const response = await fetch('/tokscale-usage/' + route + '?' + params.toString(), fetchOpts);
           if (cacheOnly && (response.status === 204 || response.status === 404)) return null;
-          if (!response.ok) {
-            let message = 'HTTP ' + response.status;
-            try { const body = await response.json(); message = body.error?.message || body.error || body.message || message; } catch { /* ignore */ }
-            throw new Error(String(message));
+          let result;
+          if (response.status === 304 && cachedHit?.data) {
+            result = cachedHit.data;
+          } else {
+            if (!response.ok) {
+              let message = 'HTTP ' + response.status;
+              try { const body = await response.json(); message = body.error?.message || body.error || body.message || message; } catch { /* ignore */ }
+              throw new Error(String(message));
+            }
+            result = await response.json();
+            rememberEtag(qSig, response.headers?.get?.('etag') || '', result);
           }
-          const result = await response.json();
           if (id === sequence.current) {
             hover.set({ idx: null, date: null });
             sequence.lastUpdatedAt = Number(result?.meta?.updatedAt || 0);
@@ -4163,6 +4424,9 @@ window.__ModuleLoader__.load({
             });
             if (result?.meta?.progress) setProgress(result.meta.progress);
             mergeCatalogFromResult(result);
+            if (!cacheOnly && result?.meta?.progress?.active && !sequence.pollTimer) {
+              void triggerProgressive(query, false);
+            }
           }
           return result;
         } catch (e) {
@@ -4189,18 +4453,22 @@ window.__ModuleLoader__.load({
           const payload = await res.json();
           setProgress(payload.progress);
           let lastRev = payload.progress?.revision || 0;
-          let lastEtag = '';
           if (sequence.pollTimer) clearInterval(sequence.pollTimer);
           if (sequence.visCleanup) { sequence.visCleanup(); sequence.visCleanup = null; }
+          sequence.pollController?.abort();
+          const pollController = new AbortController();
+          sequence.pollController = pollController;
           sequence.pollInFlight = false;
           const runPollTick = async (ignoreHidden = false) => {
+            if (pollController.signal.aborted) return;
             if (!ignoreHidden && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
             if (sequence.pollInFlight) return;
             sequence.pollInFlight = true;
             try {
-              const sr = await fetch('/tokscale-usage/status', { cache: 'no-store' });
-              if (!sr.ok) return;
+              const sr = await fetch('/tokscale-usage/status', { cache: 'no-store', signal: pollController.signal });
+              if (!sr.ok || pollController.signal.aborted) return;
               const st = await sr.json();
+              if (pollController.signal.aborted) return;
               setProgress(prev => (
                 prev && prev.revision === st.revision && prev.completed === st.completed && prev.active === st.active
                   ? prev
@@ -4213,12 +4481,13 @@ window.__ModuleLoader__.load({
                 if (!sequence.controller) {
                   const cp = new URLSearchParams({ client: activeQuery.client, model: activeQuery.model, range: activeQuery.range, rich: '1' });
                   if (activeQuery.range === 'custom') { cp.set('since', activeQuery.since); cp.set('until', activeQuery.until); }
-                  const headers = lastEtag ? { 'if-none-match': lastEtag } : undefined;
-                  const cr = await fetch('/tokscale-usage/cached-report?' + cp.toString(), { cache: 'no-store', headers });
-                  if (cr.ok && cr.status === 200) {
-                    lastEtag = cr.headers?.get?.('etag') || '';
+                  const prevEtag = sequence.etagCache?.get(reqSig)?.etag || '';
+                  const headers = prevEtag ? { 'if-none-match': prevEtag } : undefined;
+                  const cr = await fetch('/tokscale-usage/cached-report?' + cp.toString(), { cache: 'no-store', headers, signal: pollController.signal });
+                  if (cr.ok && cr.status === 200 && !pollController.signal.aborted) {
                     const fresh = await cr.json();
-                    if (!sequence.controller && querySignature(sequence.latestFilters || target) === reqSig) {
+                    rememberEtag(reqSig, cr.headers?.get?.('etag') || '', fresh);
+                    if (!pollController.signal.aborted && !sequence.controller && querySignature(sequence.latestFilters || target) === reqSig) {
                       sequence.lastUpdatedAt = Number(fresh?.meta?.updatedAt || 0);
                       startTrans(() => {
                         setApplied(activeQuery);
@@ -4232,6 +4501,7 @@ window.__ModuleLoader__.load({
               if (!st.active) {
                 if (sequence.pollTimer) { clearInterval(sequence.pollTimer); sequence.pollTimer = null; }
                 if (sequence.visCleanup) { sequence.visCleanup(); sequence.visCleanup = null; }
+                if (sequence.pollController === pollController) sequence.pollController = null;
               }
             } catch { /* ignore transient poll failure */ }
             finally { sequence.pollInFlight = false; }
@@ -4277,16 +4547,29 @@ window.__ModuleLoader__.load({
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
           const target = sequence.latestFilters || initialFilters;
           const reqSig = querySignature(target);
+          sequence.syncController?.abort();
+          const syncController = new AbortController();
+          sequence.syncController = syncController;
           try {
             const cp = new URLSearchParams({ client: target.client, model: target.model, range: target.range, rich: '1' });
             if (target.range === 'custom' && target.since && target.until) {
               cp.set('since', target.since);
               cp.set('until', target.until);
             }
-            const res = await fetch('/tokscale-usage/cached-report?' + cp.toString(), { cache: 'no-store' });
-            if (disposed) return;
+            const cachedHit = sequence.etagCache?.get(reqSig) || null;
+            const headers = cachedHit?.etag ? { 'if-none-match': cachedHit.etag } : undefined;
+            const res = await fetch('/tokscale-usage/cached-report?' + cp.toString(), { cache: 'no-store', headers, signal: syncController.signal });
+            if (disposed || syncController.signal.aborted) return;
+            if (res.status === 304 && cachedHit?.data) {
+              const cachedUpdatedAt = Number(cachedHit.data?.meta?.updatedAt || 0);
+              if (triggerIfStale && !sequence.pollTimer && (Boolean(cachedHit.data?.meta?.stale) || (Date.now() - cachedUpdatedAt >= staleMs))) {
+                void triggerProgressive(target, false);
+              }
+              return;
+            }
             const fresh = (res.ok && res.status === 200) ? await res.json() : null;
-            if (disposed || sequence.controller || querySignature(sequence.latestFilters || initialFilters) !== reqSig) return;
+            if (fresh) rememberEtag(reqSig, res.headers?.get?.('etag') || '', fresh);
+            if (disposed || syncController.signal.aborted || sequence.controller || querySignature(sequence.latestFilters || initialFilters) !== reqSig) return;
             const freshUpdatedAt = Number(fresh?.meta?.updatedAt || 0);
             if (fresh && (freshUpdatedAt > (sequence.lastUpdatedAt || 0) || !(sequence.lastUpdatedAt > 0))) {
               sequence.lastUpdatedAt = freshUpdatedAt;
@@ -4305,6 +4588,9 @@ window.__ModuleLoader__.load({
               void triggerProgressive(target, false);
             }
           } catch { /* ignore transient background sync error */ }
+          finally {
+            if (sequence.syncController === syncController) sequence.syncController = null;
+          }
         };
 
         const fgTimer = setInterval(() => { void syncSilently(true); }, fgMs);
@@ -4323,6 +4609,8 @@ window.__ModuleLoader__.load({
         return () => {
           disposed = true;
           clearInterval(fgTimer);
+          sequence.syncController?.abort();
+          sequence.syncController = null;
           if (hasDoc) document.removeEventListener('visibilitychange', onVisible);
         };
       }, [sequence, triggerProgressive, autoRefresh, autoRefreshPolicy]);
@@ -4390,10 +4678,6 @@ window.__ModuleLoader__.load({
         }
         void load(next, false, false);
       }, [filters, data, load, sequence, pushHistory]);
-
-      const applyImmediate = useCallback(next => {
-        dispatchQuery(next, true);
-      }, [dispatchQuery]);
 
       const goBack = useCallback(() => {
         setNavHistory(prev => {
@@ -4530,7 +4814,7 @@ window.__ModuleLoader__.load({
         setDraftScopeClients(curList);
         setShowScopeEditor(true);
         if (scrollToTop) {
-          setTimeout(() => focusSection('tu-sec-scope'), 40);
+          focusSection('tu-sec-scope');
         }
         void loadSources(true).then(val => {
           if (val?.scope && !scopeState) {
@@ -4566,6 +4850,8 @@ window.__ModuleLoader__.load({
             clients: nextMode === 'custom' ? distinct(body?.clients || nextList) : distinct(body?.clients || old.clients),
           }));
           setShowScopeEditor(false);
+          lastViewSnapshot = null;
+          sequence.etagCache?.clear?.();
           const resetClient = nextMode === 'custom' && filters.client !== 'all' && !nextList.includes(filters.client);
           const nextFilters = resetClient ? { ...filters, client: 'all' } : filters;
           sequence.latestFilters = nextFilters;
@@ -4621,8 +4907,15 @@ window.__ModuleLoader__.load({
         } else if (kind === 'tasks') {
           focusSection('tu-sec-tasks');
         } else if (kind === 'speed') {
-          setDeepReqTab({ tab: 'execution', ts: Date.now() });
-          focusSection('tu-sec-deep');
+          const tbd = data?.executionProfile?.timingBreakdown;
+          const hasExecPanel = Boolean(tbd && (tbd.ttftMs + tbd.reasoningMs + tbd.textMs + tbd.toolArgMs + tbd.toolsMs > 0 || (data?.executionProfile?.topTools || EMPTY).length > 0));
+          if (hasExecPanel) {
+            setDeepReqTab({ tab: 'execution', ts: Date.now() });
+            focusSection('tu-sec-deep');
+          } else {
+            setModelRankBy('tps');
+            focusSection('tu-sec-tri');
+          }
         } else if (kind === 'coverage') {
           setDiagOpenSignal(n => n + 1);
           focusSection('tu-sec-engines');
@@ -4642,69 +4935,103 @@ window.__ModuleLoader__.load({
       const activeProgress = progress?.active ? progress : (meta.progress?.active ? meta.progress : null);
 
       const vm = useMemo(() => {
-        const aggregateBy = groupFn => {
-          const map = new Map();
-          const clientByModel = new Map();
-          for (const entry of entries) {
-            const name = groupFn(entry) || t('未知', 'Unknown');
-            const item = map.get(name) || {
-              name, tokens: 0, cost: 0, messages: 0, outputPlusReas: 0, reasoning: 0,
-              speedTokens: 0, speedMs: 0, tpSum: 0, tpCount: 0, throughput: null, unitCost: null,
-              members: new Set(), primaryClient: '',
+        const rawMap = new Map();
+        const famMap = new Map();
+        const modelMap = new Map();
+        const unknownLabel = t('未知', 'Unknown');
+
+        const accumulate = (map, key, cName, rowTok, rowCost, rowMsgs, rowReas, rowOutReas, tpTps, tpTimedTok, tpDurMs, tpIsDecode = false) => {
+          let item = map.get(key);
+          if (!item) {
+            item = {
+              name: key, tokens: 0, cost: 0, messages: 0, outputPlusReas: 0, reasoning: 0,
+              speedTokens: 0, speedMs: 0, tpSum: 0, tpCount: 0, throughput: null, tpIsDecode: false, unitCost: null,
+              reasoningShare: 0, members: new Set(), primaryClient: '', _bestClientTok: -1,
             };
-            const cName = entry.client || entry.agent || '';
-            if (cName) item.members.add(cName);
-            const rowTok = ['input', 'output', 'reasoning', 'cacheRead', 'cacheWrite'].reduce((s, k) => addKnown(s, entry[k]), 0);
-            item.tokens = addKnown(item.tokens, rowTok);
-            item.cost = addKnown(item.cost, entry.cost);
-            item.messages += Number(entry.messageCount ?? entry.messages) || 0;
-            item.reasoning += Number(entry.reasoning) || 0;
-            item.outputPlusReas += (Number(entry.output) || 0) + (Number(entry.reasoning) || 0);
-            if (cName && Number.isFinite(rowTok)) {
-              const prevBest = clientByModel.get(name);
-              if (!prevBest || rowTok > prevBest.tok) {
-                clientByModel.set(name, { client: cName, tok: rowTok });
-                item.primaryClient = cName;
-              }
+            map.set(key, item);
+          }
+          if (cName) item.members.add(cName);
+          item.tokens = addKnown(item.tokens, rowTok);
+          item.cost = addKnown(item.cost, rowCost);
+          item.messages += rowMsgs;
+          item.reasoning += rowReas;
+          item.outputPlusReas += rowOutReas;
+          if (cName && Number.isFinite(rowTok) && rowTok > item._bestClientTok) {
+            item._bestClientTok = rowTok;
+            item.primaryClient = cName;
+          }
+          if (tpTps > 0) {
+            item.tpSum += tpTps;
+            item.tpCount += 1;
+            if (tpIsDecode) item.tpIsDecode = true;
+            if (tpTimedTok > 0 && tpDurMs > 0) {
+              item.speedTokens += tpTimedTok;
+              item.speedMs += tpDurMs;
             }
-            const rawTp = entry.throughput;
-            if (rawTp && Number.isFinite(rawTp.tokensPerSec)) {
-              let tps = rawTp.tokensPerSec;
-              let timedTok = rawTp.timedTokens || 0;
-              const durMs = rawTp.totalDurationMs || 0;
-              const promptTok = (Number(entry.input) || 0) + (Number(entry.cacheRead) || 0) + (Number(entry.cacheWrite) || 0);
-              const genTok = (Number(entry.output) || 0) + (Number(entry.reasoning) || 0);
-              const allTok = promptTok + genTok;
-              // Guard against un-normalized tokscale all-token throughput (where cached prompt tokens inflate tok/s to 5K–35K+)
-              if (!rawTp.outputNormalized && rawTp.source === 'tokscale' && promptTok > 0 && allTok > 0 && timedTok > genTok * 1.05) {
-                const genShare = genTok / allTok;
-                tps = tps * genShare;
-                timedTok = timedTok * genShare;
-              }
-              if (tps > 0) {
-                item.tpSum += tps;
-                item.tpCount += 1;
-                if (timedTok > 0 && durMs > 0) {
-                  item.speedTokens += timedTok;
-                  item.speedMs += durMs;
-                }
-              }
+          }
+        };
+
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          const cName = entry.client || entry.agent || '';
+          const rawKey = cName || unknownLabel;
+          const famKey = agentFamily(cName) || unknownLabel;
+          const modKey = entry.model || unknownLabel;
+
+          let rowTok = 0;
+          rowTok = addKnown(rowTok, entry.input);
+          rowTok = addKnown(rowTok, entry.output);
+          rowTok = addKnown(rowTok, entry.reasoning);
+          rowTok = addKnown(rowTok, entry.cacheRead);
+          rowTok = addKnown(rowTok, entry.cacheWrite);
+          const rowMsgs = Number(entry.messageCount ?? entry.messages) || 0;
+          const rowReas = Number(entry.reasoning) || 0;
+          const rowOut = Number(entry.output) || 0;
+          const rowOutReas = rowOut + rowReas;
+
+          let tpTps = 0, tpTimedTok = 0, tpDurMs = 0, tpIsDecode = false;
+          const rawTp = entry.throughput;
+          if (rawTp && Number.isFinite(rawTp.tokensPerSec)) {
+            let tps = rawTp.tokensPerSec;
+            let timedTok = rawTp.timedTokens || 0;
+            const durMs = rawTp.totalDurationMs || 0;
+            const promptTok = (Number(entry.input) || 0) + (Number(entry.cacheRead) || 0) + (Number(entry.cacheWrite) || 0);
+            const allTok = promptTok + rowOutReas;
+            if (!rawTp.outputNormalized && rawTp.source === 'tokscale' && promptTok > 0 && allTok > 0 && timedTok > rowOutReas * 1.05) {
+              const genShare = rowOutReas / allTok;
+              tps *= genShare;
+              timedTok *= genShare;
             }
+            if (tps > 0) {
+              tpTps = tps; tpTimedTok = timedTok; tpDurMs = durMs;
+              tpIsDecode = rawTp.source === 'dsh-context' || rawTp.source === 'antigravity-db';
+            }
+          }
+
+          accumulate(rawMap, rawKey, cName, rowTok, entry.cost, rowMsgs, rowReas, rowOutReas, tpTps, tpTimedTok, tpDurMs, tpIsDecode);
+          accumulate(famMap, famKey, cName, rowTok, entry.cost, rowMsgs, rowReas, rowOutReas, tpTps, tpTimedTok, tpDurMs, tpIsDecode);
+          accumulate(modelMap, modKey, cName, rowTok, entry.cost, rowMsgs, rowReas, rowOutReas, tpTps, tpTimedTok, tpDurMs, tpIsDecode);
+        }
+
+        const finalizeMap = map => {
+          const list = [...map.values()];
+          for (const item of list) {
             item.throughput = item.speedMs > 0 ? item.speedTokens / (item.speedMs / 1000) : (item.tpCount > 0 ? item.tpSum / item.tpCount : null);
             item.unitCost = Number.isFinite(item.tokens) && item.tokens > 0 && Number.isFinite(item.cost) && item.cost > 0
               ? (item.cost / item.tokens) * 1e6
               : null;
             item.reasoningShare = item.outputPlusReas > 0 ? item.reasoning / item.outputPlusReas : 0;
-            map.set(name, item);
+            delete item._bestClientTok;
           }
-          return [...map.values()].sort((a, b) => (b.tokens ?? -1) - (a.tokens ?? -1));
+          list.sort((a, b) => (b.tokens ?? -1) - (a.tokens ?? -1));
+          return list;
         };
 
-        const rawAgents = aggregateBy(e => e.client || e.agent);
-        const familyAgents = aggregateBy(e => agentFamily(e.client || e.agent));
+        const rawAgents = finalizeMap(rawMap);
+        const familyAgents = finalizeMap(famMap);
         const clientColorMap = new Map(rawAgents.map((c, idx) => [c.name, idx >= 7 ? AGENT_FIXED_COLORS.other : colorForAgent(c.name)]));
         const agentOrder = rawAgents.map(c => c.name);
-        const models = aggregateBy(e => e.model);
+        const models = finalizeMap(modelMap);
 
         const bubbleRows = models
           .filter(mRow => Number.isFinite(mRow.tokens) && mRow.tokens > 0)
@@ -4721,20 +5048,25 @@ window.__ModuleLoader__.load({
 
         const topAgents = rawAgents.slice(0, 5).map(a => a.name);
         const topModels = models.slice(0, 6).map(mItem => mItem.name);
+        const topAgentSet = new Set(topAgents);
+        const topModelSet = new Set(topModels);
         const matrixCells = new Map();
         let maxCellTokens = 0;
-        for (const e of entries) {
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
           const ag = e.client || e.agent;
           const md = e.model;
-          if (!ag || !md || !topAgents.includes(ag) || !topModels.includes(md)) continue;
+          if (!ag || !md || !topAgentSet.has(ag) || !topModelSet.has(md)) continue;
           const key = `${ag}\0${md}`;
           const cur = matrixCells.get(key) || { tokens: 0, cost: 0, unitCost: null };
-          const tk = ['input', 'output', 'reasoning', 'cacheRead', 'cacheWrite'].reduce((s, k) => s + (Number(e[k]) || 0), 0);
+          const tk = (Number(e.input) || 0) + (Number(e.output) || 0) + (Number(e.reasoning) || 0) + (Number(e.cacheRead) || 0) + (Number(e.cacheWrite) || 0);
           cur.tokens += tk;
           cur.cost += Number(e.cost) || 0;
-          cur.unitCost = cur.tokens > 0 && cur.cost > 0 ? (cur.cost / cur.tokens) * 1e6 : null;
           if (cur.tokens > maxCellTokens) maxCellTokens = cur.tokens;
           matrixCells.set(key, cur);
+        }
+        for (const cur of matrixCells.values()) {
+          cur.unitCost = cur.tokens > 0 && cur.cost > 0 ? (cur.cost / cur.tokens) * 1e6 : null;
         }
 
         // Recompute clean aggregate output throughput if server throughputSummary still reflected raw all-token timedTokens
@@ -4847,8 +5179,10 @@ window.__ModuleLoader__.load({
       }, [data, mergedWorkspaces, workspaceFilter]);
 
       // Dynamic CSS rules for zero-rerender cross-chart Agent & Model dimming
+      // Isolated in a dedicated <style data-tu-hover-rules> in document.head so static STUDIO_CSS never re-parses!
       const hoverAgentCss = useMemo(() => {
-        const agentRules = vm.agentOrder.map(ag => {
+        const allAgentKeys = distinct([...vm.agentOrder, ...vm.familyAgents.map(a => a.name)]);
+        const agentRules = allAgentKeys.map(ag => {
           const q = cssEsc(ag);
           return `[data-tokscale-usage][data-hover-agent="${q}"] [data-agent-tone]:not([data-agent-tone="${q}"]) { opacity: .26; fill-opacity: .24; }`;
         });
@@ -4857,7 +5191,24 @@ window.__ModuleLoader__.load({
           return `[data-tokscale-usage][data-hover-model="${q}"] [data-model-tone]:not([data-model-tone="${q}"]) { opacity: .28; }`;
         });
         return [...agentRules, ...modelRules].join('\n');
-      }, [vm.agentOrder, vm.models]);
+      }, [vm.agentOrder, vm.familyAgents, vm.models]);
+
+      useEffect(() => () => {
+        if (typeof document === 'undefined' || !document.head) return;
+        try { document.head.querySelector?.('style[data-tu-hover-rules="1"]')?.remove?.(); } catch { /* ignore */ }
+      }, []);
+
+      useEffect(() => {
+        if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function') return undefined;
+        let el = document.head.querySelector?.('style[data-tu-hover-rules="1"]');
+        if (!el) {
+          el = document.createElement('style');
+          el.setAttribute('data-tu-hover-rules', '1');
+          document.head.appendChild(el);
+        }
+        if (el.textContent !== hoverAgentCss) el.textContent = hoverAgentCss;
+        return undefined;
+      }, [hoverAgentCss]);
 
       // --- Command Bar & Status (memoized derived sets/lists & stable memo props) ---
       const observedClientNames = useMemo(
@@ -4919,7 +5270,7 @@ window.__ModuleLoader__.load({
           t(`增量同步 ${activeProgress.completed}/${activeProgress.total}`, `Syncing ${activeProgress.completed}/${activeProgress.total}`) +
           (activeProgress.currentClients?.length ? ` · ${activeProgress.currentClients.join(', ')}` : ''))
         : reportStatus
-          ? h('span', { role: 'status', style: { fontSize: 'var(--tu-fs-xs)', color: meta.stale ? ink(C.warn, 76) : C.muted } }, reportStatus)
+          ? h('span', { role: 'status', style: { fontSize: 'var(--tu-fs-xs)', color: meta.stale ? 'var(--tu-warn-ink)' : C.muted } }, reportStatus)
           : meta.updatedAt
             ? h('span', { title: time(meta.updatedAt), style: { fontSize: 'var(--tu-fs-xs)', color: C.muted } },
                 t('已同步 · ', 'Synced · ') + relTime(meta.updatedAt))
@@ -4950,9 +5301,9 @@ window.__ModuleLoader__.load({
       const activePolicyDef = REFRESH_POLICIES.find(p => p.key === autoRefreshPolicy) || REFRESH_POLICIES[1];
 
       useEffect(() => () => {
-        if (refreshClickTimerRef.current) {
-          clearTimeout(refreshClickTimerRef.current);
-          refreshClickTimerRef.current = null;
+        if (focusRafRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(focusRafRef.current);
+          focusRafRef.current = 0;
         }
       }, []);
 
@@ -5006,6 +5357,7 @@ window.__ModuleLoader__.load({
             throw new Error(msg);
           }
           if (payload?.scope) {
+            lastViewSnapshot = null;
             setScopeState(payload.scope);
             if (typeof payload.scope.autoRefresh === 'boolean') setAutoRefresh(payload.scope.autoRefresh);
             if (typeof payload.scope.autoRefreshPolicy === 'string') setAutoRefreshPolicy(payload.scope.autoRefreshPolicy);
@@ -5021,23 +5373,12 @@ window.__ModuleLoader__.load({
 
       const handleAutoRefreshClick = () => {
         if (savingAutoRefresh) return;
-        if (showRefreshMenu) {
-          setShowRefreshMenu(false);
-          return;
-        }
-        if (refreshClickTimerRef.current) clearTimeout(refreshClickTimerRef.current);
-        refreshClickTimerRef.current = setTimeout(() => {
-          refreshClickTimerRef.current = null;
-          void updateAutoRefresh({ enabled: !autoRefresh });
-        }, 220);
+        if (showRefreshMenu) setShowRefreshMenu(false);
+        void updateAutoRefresh({ enabled: !autoRefresh });
       };
 
       const handleAutoRefreshDoubleClick = e => {
         e.preventDefault();
-        if (refreshClickTimerRef.current) {
-          clearTimeout(refreshClickTimerRef.current);
-          refreshClickTimerRef.current = null;
-        }
         setShowRefreshMenu(prev => !prev);
       };
 
@@ -5110,28 +5451,39 @@ window.__ModuleLoader__.load({
           type: 'button',
           className: 'tu-btn',
           'aria-pressed': autoRefresh,
-          'aria-expanded': showRefreshMenu,
-          'aria-haspopup': 'menu',
           disabled: savingAutoRefresh,
           title: autoRefresh
             ? t(
-                `自动保鲜已开启（${activePolicyDef.zhLabel}：${activePolicyDef.zhDetail}）\n单击关闭 · 双击选择保鲜策略`,
-                `Auto-refresh ON (${activePolicyDef.enLabel}: ${activePolicyDef.enDetail})\nClick to turn off · Double-click for policies`,
+                `自动保鲜已开启（${activePolicyDef.zhLabel}：${activePolicyDef.zhDetail}）\n单击立即开关 · 点击右侧 ▾ 选择保鲜策略`,
+                `Auto-refresh ON (${activePolicyDef.enLabel}: ${activePolicyDef.enDetail})\nClick to toggle · Click ▾ for policies`,
               )
             : t(
-                `自动保鲜已关闭（当前预设：${activePolicyDef.zhLabel}）\n单击开启 · 双击选择保鲜策略`,
-                `Auto-refresh OFF (preset: ${activePolicyDef.enLabel})\nClick to turn on · Double-click for policies`,
+                `自动保鲜已关闭（当前预设：${activePolicyDef.zhLabel}）\n单击立即开启 · 点击右侧 ▾ 选择保鲜策略`,
+                `Auto-refresh OFF (preset: ${activePolicyDef.enLabel})\nClick to turn on · Click ▾ for policies`,
               ),
           onClick: handleAutoRefreshClick,
           onDoubleClick: handleAutoRefreshDoubleClick,
           style: autoRefresh
-            ? { padding: '5px 8px', borderColor: C.accent, background: C.accentSoft }
-            : { padding: '5px 8px', color: C.muted, borderStyle: 'dashed', opacity: 0.78 },
+            ? { padding: '5px 8px', borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: 0, borderColor: C.accent, background: C.accentSoft }
+            : { padding: '5px 8px', borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: 0, color: C.muted, borderStyle: 'dashed', opacity: 0.78 },
         }, !autoRefresh
           ? t('⏸ 自动保鲜: 关', '⏸ Auto: Off')
           : activePolicyDef.zhShort
             ? t(`⟳ 自动保鲜·${activePolicyDef.zhShort}`, `⟳ Auto·${activePolicyDef.enShort}`)
             : t('⟳ 自动保鲜', '⟳ Auto')),
+        h('button', {
+          type: 'button',
+          className: 'tu-btn',
+          'aria-label': t('选择自动保鲜策略', 'Select auto-refresh policy'),
+          'aria-expanded': showRefreshMenu,
+          'aria-haspopup': 'menu',
+          disabled: savingAutoRefresh,
+          title: t('选择自动保鲜策略', 'Select auto-refresh policy'),
+          onClick: () => setShowRefreshMenu(prev => !prev),
+          style: autoRefresh
+            ? { padding: '5px 6px', borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderColor: C.accent, background: C.accentSoft }
+            : { padding: '5px 6px', borderTopLeftRadius: 0, borderBottomLeftRadius: 0, color: C.muted, borderStyle: 'dashed', opacity: 0.78 },
+        }, '▾'),
         showRefreshMenu
           ? h('div', {
               role: 'menu',
@@ -5145,9 +5497,7 @@ window.__ModuleLoader__.load({
                 padding: 6,
                 borderRadius: 'var(--tu-r-md)',
                 border: '1px solid ' + C.lineStrong,
-                background: C.s3,
-                WebkitBackdropFilter: 'blur(12px) saturate(1.35)',
-                backdropFilter: 'blur(12px) saturate(1.35)',
+                background: C.s1,
                 boxShadow: 'var(--tu-shadow-3)',
                 display: 'grid',
                 gap: 4,
@@ -5242,7 +5592,7 @@ window.__ModuleLoader__.load({
                   title: t('仅过滤下方任务卡片墙，不影响上方全局图表', 'Filters task cards below only'),
                   onClick: () => setWorkspaceFilter(''),
                   style: { padding: '2px 8px', borderRadius: 999, borderStyle: 'dashed', borderColor: C.accent },
-                }, `${t('任务列表项目', 'Tasks project')}: ${workspaceFilter.split('/').pop()} ×`)
+                }, `${t('任务列表项目', 'Tasks project')}: ${workspaceFilter.split('/').filter(Boolean).pop() || workspaceFilter} ×`)
               : null)
         : null,
       sourceProbe?.catalogError ? h('div', { role: 'alert', style: { color: C.error, width: '100%', fontSize: 'var(--tu-fs-xs)' } }, t('无法读取完整 Agent 列表：', 'Could not load the complete agent catalog: ') + sourceProbe.catalogError) : null,
@@ -5269,7 +5619,11 @@ window.__ModuleLoader__.load({
         const weekdayProfile = Array.isArray(data.weekdayProfile) ? data.weekdayProfile : EMPTY;
         const execProfile = data.executionProfile || null;
         const fallback = data.fallback || null;
-        const isZeroWindow = m.totalTokens === 0 && entries.length === 0 && daily.length === 0 && tasks.length === 0;
+        const hasHourlyData = hourly.some(x => (x?.totalTokens || 0) > 0);
+        const isZeroWindow = m.totalTokens === 0 && entries.length === 0 && daily.length === 0 && tasks.length === 0 && !hasHourlyData;
+        const activeSingleDay = isSingleDay
+          ? filters.since
+          : (isSingleDayWindow && meta.sinceDate && meta.sinceDate === meta.untilDate ? meta.sinceDate : '');
 
         const freshnessNotice = meta.completeness?.complete === false && missingClients.length
               ? h('div', { role: 'status', style: { color: C.warn, fontWeight: 600, overflowWrap: 'anywhere' } },
@@ -5306,7 +5660,7 @@ window.__ModuleLoader__.load({
         const heatmapNode = h(ActivityHeatmap, {
           heatmap,
           weekdayProfile,
-          selectedDay: isSingleDay ? filters.since : '',
+          selectedDay: activeSingleDay,
           windowRange,
           hover,
           actions,
@@ -5316,7 +5670,7 @@ window.__ModuleLoader__.load({
           calendarDays: Array.isArray(data.calendarDays) ? data.calendarDays : EMPTY,
           heatmap,
           daily,
-          selectedDay: isSingleDay ? filters.since : '',
+          selectedDay: activeSingleDay,
           windowRange,
           actions,
         });
@@ -5421,7 +5775,7 @@ window.__ModuleLoader__.load({
         ref: rootRef,
         'data-tokscale-usage': true,
       },
-      h('style', null, STUDIO_CSS + (hoverAgentCss ? '\n' + hoverAgentCss : '')),
+      h('style', null, STUDIO_CSS),
       commandBar,
       h('div', { className: 'tu-scroll-stage' },
         h('div', { id: 'tu-sec-scope' },

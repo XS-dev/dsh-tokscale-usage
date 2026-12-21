@@ -170,6 +170,7 @@ test('buildHeatmap produces 56-day grid ending today and deriveHourlyWindow aggr
   const hourly = {
     entries: [
       { hour: `${today} 09:00`, clients: ['dsh'], models: ['m1'], input: 10, output: 5, cacheRead: 85, messageCount: 2, turnCount: 1, cost: 0.1 },
+      { hour: `${today} 09:00`, clients: ['antigravity-extension'], models: ['m3'], input: 30, output: 10, cacheRead: 160, messageCount: 4, turnCount: 2, cost: 0.3 },
       { hour: `${today} 14:00`, clients: ['codex'], models: ['m2'], input: 20, output: 10, cacheRead: 70, messageCount: 3, turnCount: 2, cost: 0.2 },
     ],
   };
@@ -177,6 +178,17 @@ test('buildHeatmap produces 56-day grid ending today and deriveHourlyWindow aggr
   assert.equal(dshHourly.length, 1);
   assert.equal(dshHourly[0].hour, '09:00');
   assert.equal(dshHourly[0].turns, 1);
+  assert.deepEqual(dshHourly[0].byClient, { dsh: 100 });
+
+  const allHourly = deriveHourlyWindow(hourly, { sinceDate: today, untilDate: today, pad24: true });
+  assert.equal(allHourly.length, 24);
+  const h09 = allHourly.find(b => b.hour === '09:00');
+  const h14 = allHourly.find(b => b.hour === '14:00');
+  const h03 = allHourly.find(b => b.hour === '03:00');
+  assert.equal(h09.totalTokens, 300);
+  assert.deepEqual(h09.byClient, { dsh: 100, antigravity: 200 });
+  assert.deepEqual(h14.byClient, { codex: 100 });
+  assert.deepEqual(h03.byClient, {});
 });
 
 test('extractPerformance and attachThroughput combine tokscale performance and dsh-context timing', () => {
@@ -1170,6 +1182,154 @@ test('Antigravity native full-transcript parser works without agySessions, prese
   assert.equal(hourly24.find(h => h.hour === '08:00').totalTokens, 20_400, 'early 08:00 step preserved past >256KB tool output');
   assert.equal(hourly24.find(h => h.hour === '22:00').totalTokens, 30_600);
   assert.equal(hourly24.find(h => h.hour === '20:00').totalTokens, 0, 'yesterday 20:00 excluded from today');
+});
+
+test('Store automatically backfills coverageFloor when index-v1.sqlite was migrated despite warm base-v3.json', async t => {
+  const home = makeHome();
+  const today = todayDateLocal();
+  const yest = shiftDateLocal(today, -1);
+  const [yy, mm, dd] = today.split('-');
+  const tsYest = new Date(`${yest}T14:00:00`).toISOString();
+  const tsToday = new Date(`${today}T09:00:00`).toISOString();
+
+  // Seed real Codex session data spanning yesterday and today
+  const codexDir = path.join(home, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(codexDir, { recursive: true });
+  const id = '33333333-3333-4333-8333-333333333333';
+  fs.writeFileSync(path.join(codexDir, `rollout-${yy}-${mm}-${dd}T08-00-00-${id}.jsonl`), [
+    JSON.stringify({ type: 'session_meta', payload: { id, cwd: 'D:/work/HealProj' } }),
+    JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+    JSON.stringify({ timestamp: tsYest, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 5000, cached_input_tokens: 0, output_tokens: 500, total_tokens: 5500 }, last_token_usage: { input_tokens: 5000, cached_input_tokens: 0, output_tokens: 500, total_tokens: 5500 } } } }),
+    JSON.stringify({ timestamp: tsToday, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 6000, cached_input_tokens: 0, output_tokens: 600, total_tokens: 6600 }, last_token_usage: { input_tokens: 1000, cached_input_tokens: 0, output_tokens: 100, total_tokens: 1100 } } } }),
+  ].join('\n') + '\n');
+
+  // Seed a warm base-v3.json with STALE/CORRUPTED yesterday tokens, while SQLite has no synced_since yet
+  const cacheDir = path.join(home, 'tokscale-usage');
+  fs.mkdirSync(cacheDir, { recursive: true });
+  fs.writeFileSync(path.join(cacheDir, 'base-v3.json'), JSON.stringify({
+    graphCoversAll: true,
+    graph60dAt: Date.now(),
+    graph60d: {
+      meta: {},
+      contributions: [
+        { date: yest, totals: { tokens: 123, cost: 0, messages: 1 }, intensity: 1, tokenBreakdown: { input: 123, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 }, clients: [{ client: 'codex', modelId: 'gpt-6.3-astra', tokens: { input: 123, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 }, cost: 0, messages: 1 }] },
+      ],
+    },
+    clientScan: { codex: { okAt: Date.now(), through: today, error: null } },
+    observedClients: ['codex'],
+    perClientModels: {},
+  }));
+
+  const store = new Store({ client: 'all', home, tokscaleBin: process.execPath }, quiet, {
+    useNativeIndexer: true,
+    runView: async () => { throw new Error('must not spawn tokscale'); },
+  });
+  t.after(() => store.dispose());
+  store.setScope({ mode: 'custom', enabledClients: ['codex'] });
+
+  await store.startProgressiveRefresh({ range: 'today' });
+
+  const richYest = await store.buildRichDashboardPayload({ client: 'codex', model: 'all', range: 'yesterday' });
+  assert.equal(richYest.metrics.totalTokens, 5_500, 'stale yesterday healed by automatic backfill even on range=today');
+  const richToday = await store.buildRichDashboardPayload({ client: 'codex', model: 'all', range: 'today' });
+  assert.equal(richToday.metrics.totalTokens, 1_100);
+});
+
+test('buildRichDashboardPayload serves native tasks/workspaces/hourly from SQLite and skips unobserved non-native CLI hints in default mode', async t => {
+  const home = makeHome();
+  const today = todayDateLocal();
+  const yest = shiftDateLocal(today, -1);
+  const [yy, mm, dd] = today.split('-');
+  const tsYest = new Date(`${yest}T15:00:00`).toISOString();
+  const tsToday = new Date(`${today}T11:00:00`).toISOString();
+
+  // Seed Codex session + session_index.jsonl title
+  const codexDir = path.join(home, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(codexDir, { recursive: true });
+  const sid = '55555555-5555-4555-8555-555555555555';
+  const rolloutPath = path.join(codexDir, `rollout-${yy}-${mm}-${dd}T11-00-00-${sid}.jsonl`);
+  fs.writeFileSync(rolloutPath, [
+    JSON.stringify({ type: 'session_meta', payload: { id: sid, cwd: 'D:/work/SqliteTasks' } }),
+    JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+    JSON.stringify({ timestamp: tsYest, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 2000, cached_input_tokens: 0, output_tokens: 200, total_tokens: 2200 }, last_token_usage: { input_tokens: 2000, cached_input_tokens: 0, output_tokens: 200, total_tokens: 2200 } } } }),
+    JSON.stringify({ timestamp: tsToday, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 3000, cached_input_tokens: 0, output_tokens: 300, total_tokens: 3300 }, last_token_usage: { input_tokens: 1000, cached_input_tokens: 0, output_tokens: 100, total_tokens: 1100 } } } }),
+  ].join('\n') + '\n');
+  fs.writeFileSync(path.join(home, '.codex', 'session_index.jsonl'), JSON.stringify({ id: sid, thread_name: 'Fast SQLite Task Title', updated_at: tsToday }) + '\n');
+
+  let cliSpawns = 0;
+  const store = new Store({ client: 'all', home, tokscaleBin: process.execPath }, quiet, {
+    useNativeIndexer: true,
+    runView: async () => { cliSpawns++; throw new Error('default mode must skip speculative non-native CLI hints'); },
+  });
+  t.after(() => store.dispose());
+
+  // Default mode: must complete with 0 external tokscale CLI spawns (e.g. skips unobserved zcode)
+  await store.startProgressiveRefresh({ range: 'week' });
+  assert.equal(cliSpawns, 0, 'zero external tokscale CLI spawns in default mode when no non-native client is observed');
+
+  // Remove the raw rollout file to prove buildRichDashboardPayload reads tasks & multi-day hourly strictly from SQLite!
+  fs.unlinkSync(rolloutPath);
+
+  const richWeek = await store.buildRichDashboardPayload({ client: 'all', model: 'all', range: 'week' });
+  assert.equal(richWeek.tasks.length, 1);
+  assert.equal(richWeek.tasks[0].id, sid);
+  assert.equal(richWeek.tasks[0].title, 'Fast SQLite Task Title');
+  assert.equal(richWeek.tasks[0].totalTokens, 3_300);
+  assert.equal(richWeek.workspaces[0].label, 'SqliteTasks');
+  assert.equal(richWeek.workspaces[0].totalTokens, 3_300);
+  assert.equal(richWeek.hourly.find(h => h.hour === '15:00')?.totalTokens, 2_200, 'multi-day hourly read from SQLite despite slim base-v3.json');
+  assert.equal(richWeek.hourly.find(h => h.hour === '11:00')?.totalTokens, 1_100);
+});
+
+test('base-v3.json persists compact graph60d without redundant totals/zero fields/native workspaces, clears agySessions on native sync, and rehydrates losslessly', async t => {
+  const home = makeHome();
+  const today = todayDateLocal();
+  const [yy, mm, dd] = today.split('-');
+  const tsToday = new Date(`${today}T10:30:00`).toISOString();
+
+  const codexDir = path.join(home, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(codexDir, { recursive: true });
+  const sid = '77777777-7777-4777-8777-777777777777';
+  fs.writeFileSync(path.join(codexDir, `rollout-${yy}-${mm}-${dd}T10-00-00-${sid}.jsonl`), [
+    JSON.stringify({ type: 'session_meta', payload: { id: sid, cwd: 'D:/work/CompactBase' } }),
+    JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+    JSON.stringify({ timestamp: tsToday, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 4000, cached_input_tokens: 0, output_tokens: 500, total_tokens: 4500 }, last_token_usage: { input_tokens: 4000, cached_input_tokens: 0, output_tokens: 500, total_tokens: 4500 } } } }),
+  ].join('\n') + '\n');
+
+  const store1 = new Store({ client: 'all', home, tokscaleBin: process.execPath }, quiet, {
+    useNativeIndexer: true,
+    runView: async () => { throw new Error('must not spawn tokscale'); },
+  });
+  store1._base.agySessions = { todayDate: today, todayAt: Date.now(), todayEntries: [{ sessionId: 'stale-cli' }] };
+  store1.setScope({ mode: 'custom', enabledClients: ['codex', 'antigravity'] });
+  await store1.startProgressiveRefresh({ range: 'month' });
+
+  // Verify persisted base-v3.json is compacted on disk
+  const basePath = path.join(store1.dir, 'base-v3.json');
+  const rawDisk = JSON.parse(fs.readFileSync(basePath, 'utf8'));
+  assert.equal(rawDisk.agySessions, null, 'native antigravity sync clears stale agySessions');
+  assert.deepEqual(rawDisk.workspaceEntries, [], 'native workspaces are not duplicated in base-v3.json');
+  const d0 = rawDisk.graph60d.contributions[0];
+  assert.equal(d0.totals, undefined, 'persisted day omits derivable totals');
+  assert.equal(d0.tokenBreakdown, undefined, 'persisted day omits derivable tokenBreakdown');
+  assert.equal(d0.clients[0].providerId, undefined, 'persisted client omits empty providerId');
+  assert.equal(d0.clients[0].tokens.cacheWrite, undefined, 'persisted tokens omit zero fields');
+
+  // Dispose must release in-memory caches cleanly
+  store1.dispose();
+  assert.equal(store1._richCache.size, 0);
+  assert.equal(store1._queries.size, 0);
+
+  // Reloading from compacted base-v3.json rehydrates full in-memory structure and serves month workspaces from SQLite
+  const store2 = new Store({ client: 'all', home, tokscaleBin: process.execPath }, quiet, {
+    useNativeIndexer: true,
+    runView: async () => { throw new Error('must not spawn tokscale'); },
+  });
+  t.after(() => store2.dispose());
+  assert.equal(store2._base.graph60d.contributions[0].totals.tokens, 4500, 'rehydrates totals from compact disk graph60d');
+  const richMonth = await store2.buildRichDashboardPayload({ client: 'all', model: 'all', range: 'month' });
+  assert.equal(richMonth.metrics.totalTokens, 4500);
+  assert.equal(richMonth.workspaces[0]?.label, 'CompactBase', 'serves month workspaces from SQLite');
 });
 
 

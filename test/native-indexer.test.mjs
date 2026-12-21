@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeModelKey, lookupModelPricing, estimateModelCost, resetPricingCache } from '../lib/pricing.mjs';
@@ -851,4 +852,584 @@ test('loadDshTasks supports overview-cache.v3 shards natively', async () => {
   assert.equal(res.tasks[0].title, 'DSH Native V3 Test');
   assert.equal(res.tasks[0].totalTokens, 10_000);
   assert.equal(res.tasks[0].outputTps, 100);
+});
+
+// Tiny protobuf encoders for Antigravity conversations/*.db unit tests
+function pbVarint(value) {
+  let v = BigInt(value);
+  const out = [];
+  while (true) {
+    let b = Number(v & 0x7fn);
+    v >>= 7n;
+    if (v !== 0n) b |= 0x80;
+    out.push(b);
+    if (v === 0n) break;
+  }
+  return Buffer.from(out);
+}
+function pbTagVarint(field, val) {
+  return Buffer.concat([pbVarint(BigInt(field) << 3n), pbVarint(val)]);
+}
+function pbTagLen(field, payload) {
+  const buf = Buffer.isBuffer(payload) ? payload : Buffer.from(payload, 'utf8');
+  return Buffer.concat([pbVarint((BigInt(field) << 3n) | 2n), pbVarint(buf.length), buf]);
+}
+function pbTimestamp(ms) {
+  const sec = Math.floor(ms / 1000);
+  const ns = (ms % 1000) * 1_000_000;
+  return Buffer.concat([pbTagVarint(1, sec), pbTagVarint(2, ns)]);
+}
+function pbGenMetadata({ inp, totOut = 0, cw = 0, cr = 0, reas = 0, respOut = 0, rid = '', model = '', display = '', tsMs = 0 }) {
+  const usageParts = [pbTagVarint(1, 1532)];
+  if (inp) usageParts.push(pbTagVarint(2, inp));
+  if (totOut) usageParts.push(pbTagVarint(3, totOut));
+  if (cw) usageParts.push(pbTagVarint(4, cw));
+  if (cr) usageParts.push(pbTagVarint(5, cr));
+  if (reas) usageParts.push(pbTagVarint(9, reas));
+  if (respOut) usageParts.push(pbTagVarint(10, respOut));
+  if (rid) usageParts.push(pbTagLen(11, rid));
+  const cmParts = [pbTagLen(4, Buffer.concat(usageParts))];
+  if (tsMs) cmParts.push(pbTagLen(9, pbTagLen(4, pbTimestamp(tsMs))));
+  if (model) cmParts.push(pbTagLen(19, model));
+  if (display) cmParts.push(pbTagLen(21, display));
+  return pbTagLen(1, Buffer.concat(cmParts));
+}
+function initAgyConvDb(dbPath, { wsUri, createdMs, gens, steps = [] }) {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB);
+    CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB, size INTEGER DEFAULT 0);
+    CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, metadata BLOB);
+  `);
+  const metaBlob = Buffer.concat([
+    ...(wsUri ? [pbTagLen(1, pbTagLen(1, wsUri))] : []),
+    ...(createdMs ? [pbTagLen(2, pbTimestamp(createdMs))] : []),
+  ]);
+  db.prepare('INSERT INTO trajectory_metadata_blob (id, data) VALUES (?, ?)').run('main', metaBlob);
+  const insG = db.prepare('INSERT INTO gen_metadata (idx, data, size) VALUES (?, ?, 0)');
+  for (const [idx, blob] of gens) insG.run(idx, blob);
+  const insS = db.prepare('INSERT INTO steps (idx, step_type, metadata) VALUES (?, ?, ?)');
+  for (const [idx, stype, blob] of steps) insS.run(idx, stype, blob);
+  db.close();
+}
+
+test('Antigravity conversations/*.db decodes protobuf reasoning/cacheWrite, aliases, dedup, CLI DBs, and incremental PK resume', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const today = todayDateLocal();
+  const t10 = new Date(`${today}T10:00:00`).getTime();
+  const t11 = new Date(`${today}T11:00:00`).getTime();
+  const t12 = new Date(`${today}T12:00:00`).getTime();
+  const wsUri = process.platform === 'win32' ? 'file:///d%3A/work/AgyProto' : 'file:///work/AgyProto';
+
+  const extDbPath = path.join(home, '.gemini', 'antigravity', 'conversations', 'conv-proto-1.db');
+  const cliDbPath = path.join(home, '.gemini', 'antigravity-cli', 'conversations', 'conv-cli-1.db');
+
+  initAgyConvDb(extDbPath, {
+    wsUri,
+    createdMs: t10,
+    gens: [
+      // Row 0: orchestrator alias + reasoning + cacheWrite + respOut (totalOutput=500 = 150+350)
+      [0, pbGenMetadata({ inp: 1000, totOut: 500, cw: 200, cr: 3000, reas: 150, respOut: 350, rid: 'rid-1', model: 'gemini-pro-orchestrator-neon', display: 'Orchestrator (Neon)' })],
+      // Row 1: duplicate responseId -> must be ignored
+      [1, pbGenMetadata({ inp: 9999, totOut: 9999, rid: 'rid-1', model: 'gemini-pro-orchestrator-neon', display: 'Orchestrator (Neon)', tsMs: t10 })],
+      // Row 2: missing #19 -> recovered via #21 display label from row 0
+      [2, pbGenMetadata({ inp: 500, totOut: 250, cr: 1000, reas: 50, respOut: 200, rid: 'rid-2', display: 'Orchestrator (Neon)', tsMs: t11 })],
+    ],
+    steps: [
+      // Step timestamp for row 0 (no #9.#4 in gen_metadata)
+      [5, 15, Buffer.concat([pbTagLen(1, pbTimestamp(t10)), pbTagLen(9, pbTagLen(11, 'rid-1'))])],
+    ],
+  });
+
+  // Also write a legacy transcript.jsonl for the SAME cid to confirm zero double-counting
+  const dupLogDir = path.join(home, '.gemini', 'antigravity', 'brain', 'conv-proto-1', '.system_generated', 'logs');
+  fs.mkdirSync(dupLogDir, { recursive: true });
+  fs.writeFileSync(path.join(dupLogDir, 'transcript.jsonl'), JSON.stringify({
+    type: 'PLANNER_RESPONSE', created_at: new Date(t10).toISOString(), model: 'gemini-4-neon', input_tokens: 77777, cache_read_tokens: 0, output_tokens: 0,
+  }) + '\n');
+
+  // Legacy transcript-only conversation (no .db) must still be picked up
+  const legLogDir = path.join(home, '.gemini', 'antigravity', 'brain', 'conv-legacy-1', '.system_generated', 'logs');
+  fs.mkdirSync(legLogDir, { recursive: true });
+  fs.writeFileSync(path.join(legLogDir, 'transcript.jsonl'), JSON.stringify({
+    type: 'PLANNER_RESPONSE', created_at: new Date(t10).toISOString(), model: 'gemini-4-carbon-high', input_tokens: 100, cache_read_tokens: 200, output_tokens: 50,
+  }) + '\n');
+
+  // Antigravity CLI DB
+  initAgyConvDb(cliDbPath, {
+    createdMs: t11,
+    gens: [
+      [0, pbGenMetadata({ inp: 300, totOut: 100, reas: 20, respOut: 80, rid: 'cli-rid-1', model: 'gemini-flash-worker-agy', tsMs: t11 })],
+    ],
+  });
+
+  const idx = new NativeIndexer({ dir: cacheDir, home, log: quiet });
+  t.after(() => idx.dispose());
+  const r1 = await idx.sync({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.deepEqual(r1.errors, {});
+  assert.equal(idx.getSyncedSince('antigravity'), today);
+
+  const g1 = idx.queryGraph({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  const day1 = g1.contributions[0];
+  // row0: 1000+350+3000+200+150=4700, row2: 500+200+1000+50=1750, cli: 300+80+20=400, legacy: 350 -> 7200
+  assert.equal(day1.totals.tokens, 7_200);
+  assert.equal(day1.tokenBreakdown.reasoning, 220);
+  assert.equal(day1.tokenBreakdown.cacheWrite, 200);
+  const neon = day1.clients.find(c => c.modelId === 'gemini-4-neon');
+  assert.ok(neon, 'orchestrator alias resolved to gemini-4-neon');
+  assert.equal(neon.tokens.input + neon.tokens.output + neon.tokens.cacheRead + neon.tokens.cacheWrite + neon.tokens.reasoning, 6_450);
+  assert.ok(day1.clients.some(c => c.modelId === 'gemini-4-hydrogen'), 'cli worker alias resolved to gemini-4-hydrogen');
+  assert.ok(day1.clients.some(c => c.modelId === 'gemini-4-carbon'), 'legacy transcript fallback included');
+
+  const ws1 = idx.queryWorkspaces({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.equal(ws1[0]?.workspaceLabel, 'AgyProto');
+
+  // Append a new generation row (incremental PK resume) and verify old rows aren't double-counted
+  const db = new DatabaseSync(extDbPath);
+  db.prepare('INSERT INTO gen_metadata (idx, data, size) VALUES (?, ?, 0)').run(
+    3, pbGenMetadata({ inp: 400, totOut: 100, reas: 25, respOut: 75, rid: 'rid-3', display: 'Orchestrator (Neon)' }),
+  );
+  db.prepare('INSERT INTO steps (idx, step_type, metadata) VALUES (?, ?, ?)').run(
+    9, 15, Buffer.concat([pbTagLen(1, pbTimestamp(t12)), pbTagLen(9, pbTagLen(11, 'rid-3'))]),
+  );
+  db.close();
+
+  const r2 = await idx.sync({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.deepEqual(r2.errors, {});
+  assert.equal(r2.stats.antigravity.filesUpdated, 1, 'only modified ext DB re-scanned incrementally');
+
+  const g2 = idx.queryGraph({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.equal(g2.contributions[0].totals.tokens, 7_700, 'only +500 new gen appended');
+  assert.equal(g2.contributions[0].tokenBreakdown.reasoning, 245);
+
+  // Inject a stale legacy transcript.jsonl cursor/row for conv-proto-1 (simulating concurrent old-process write) and verify self-healing purge
+  const stalePath = path.join(dupLogDir, 'transcript.jsonl');
+  idx._commitFile(stalePath, 'antigravity', 100, Date.now(), 100, { fullScanned: true }, [{
+    date: today, hour: '10:00', model: 'gemini-4-neon', workspace: '', sessionId: 'conv-proto-1',
+    input: 55555, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, messages: 1, cost: 0,
+  }], { replace: true });
+  await idx.sync({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  const g3 = idx.queryGraph({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.equal(g3.contributions[0].totals.tokens, 7_700, 'stale covered transcript.jsonl rows auto-purged');
+});
+
+test('Codex supports .jsonl.zst archived_sessions, >120 files without cap, and filters seek backoff pre-window rows', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const today = todayDateLocal();
+  const yest = shiftDateLocal(today, -1);
+  const [yy, mm, dd] = today.split('-');
+  const tsToday = new Date(`${today}T10:00:00`).toISOString();
+  const tsYest = new Date(`${yest}T23:55:00`).toISOString();
+
+  // 1. 125 plain .jsonl files (exceeds old 120-file cap)
+  const sessDir = path.join(home, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(sessDir, { recursive: true });
+  for (let i = 0; i < 125; i++) {
+    const id = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+    const fp = path.join(sessDir, `rollout-${yy}-${mm}-${dd}T10-00-00-${id}.jsonl`);
+    fs.writeFileSync(fp, [
+      JSON.stringify({ type: 'session_meta', payload: { id, cwd: 'D:/work/ManyCodex' } }),
+      JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+      JSON.stringify({ timestamp: tsToday, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 100, cached_input_tokens: 0, output_tokens: 10, reasoning_output_tokens: 0, total_tokens: 110 } } } }),
+    ].join('\n') + '\n');
+  }
+
+  // 2. Compressed .jsonl.zst in archived_sessions
+  if (typeof zlib.zstdCompressSync === 'function') {
+    const archDir = path.join(home, '.codex', 'archived_sessions');
+    fs.mkdirSync(archDir, { recursive: true });
+    const archId = '11111111-1111-4111-8111-111111111111';
+    const rawArch = [
+      JSON.stringify({ type: 'session_meta', payload: { id: archId, cwd: 'D:/work/ArchCodex' } }),
+      JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.2-sol' } }),
+      JSON.stringify({ timestamp: tsToday, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 1000, cached_input_tokens: 200, output_tokens: 50, reasoning_output_tokens: 10, total_tokens: 1050 } } } }),
+    ].join('\n') + '\n';
+    fs.writeFileSync(
+      path.join(archDir, `rollout-${yy}-${mm}-${dd}T09-00-00-${archId}.jsonl.zst`),
+      zlib.zstdCompressSync(Buffer.from(rawArch, 'utf8')),
+    );
+  }
+
+  const idxAll = new NativeIndexer({ dir: path.join(cacheDir, 'many'), home, log: quiet });
+  t.after(() => idxAll.dispose());
+  await idxAll.sync({ clients: ['codex'], sinceDate: today, untilDate: today });
+  const gAll = idxAll.queryGraph({ clients: ['codex'], sinceDate: today, untilDate: today });
+  const expected = 125 * 110 + (typeof zlib.zstdCompressSync === 'function' ? 1050 : 0);
+  assert.equal(gAll.contributions[0]?.totals.tokens, expected, 'all 125 jsonl + archived .jsonl.zst indexed');
+
+  // 3. Backoff-zone filter: seeked cold scan for `today` must NOT emit partial rows for `yesterday`
+  const { home: h2, cacheDir: c2 } = makeTempEnv();
+  const bigDir = path.join(h2, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(bigDir, { recursive: true });
+  const filler = JSON.stringify({ timestamp: tsYest, type: 'response_item', payload: { type: 'message', text: 'x'.repeat(1800) } });
+  const lines = [
+    JSON.stringify({ type: 'session_meta', payload: { id: 'seek-backoff-1', cwd: 'D:/work/SeekBackoff' } }),
+    JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+  ];
+  // Pad > 600KB before yesterday's token_count so binary seek lands right before it (within 256KB backoff!)
+  for (let i = 0; i < 360; i++) lines.push(filler);
+  lines.push(JSON.stringify({
+    timestamp: tsYest, type: 'event_msg',
+    payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 9000, cached_input_tokens: 0, output_tokens: 500, total_tokens: 9500 }, last_token_usage: { input_tokens: 9000, cached_input_tokens: 0, output_tokens: 500, total_tokens: 9500 } } },
+  }));
+  lines.push(JSON.stringify({
+    timestamp: tsToday, type: 'event_msg',
+    payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 10000, cached_input_tokens: 0, output_tokens: 600, total_tokens: 10600 }, last_token_usage: { input_tokens: 1000, cached_input_tokens: 0, output_tokens: 100, total_tokens: 1100 } } },
+  }));
+  fs.writeFileSync(path.join(bigDir, `rollout-${yy}-${mm}-${dd}T01-00-00-22222222-2222-4222-8222-222222222222.jsonl`), lines.join('\n') + '\n');
+
+  for (const useRust of (resolveFastScanBin() ? [false, true] : [false])) {
+    const idxB = new NativeIndexer({ dir: path.join(c2, useRust ? 'rust' : 'js'), home: h2, log: quiet, useRustScanner: useRust });
+    t.after(() => idxB.dispose());
+    await idxB.sync({ clients: ['codex'], sinceDate: today, untilDate: today });
+    const gB = idxB.queryGraph({ clients: ['codex'] });
+    assert.equal(gB.contributions.find(d => d.date === yest), undefined, `useRust=${useRust}: backoff zone must not emit partial yesterday row`);
+    assert.equal(gB.contributions.find(d => d.date === today)?.totals.tokens, 1_100, `useRust=${useRust}: exact today delta preserved`);
+  }
+});
+
+test('Parallel worker pools (Codex >=6 .zst & Antigravity >=5 .db), querySessions, LM Studio O(N) guard, pricing memo, and SQLite rowid resume', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const today = todayDateLocal();
+  const [yy, mm, dd] = today.split('-');
+  const ts10 = new Date(`${today}T10:15:00`).toISOString();
+  const sec10 = Math.floor(Date.parse(ts10) / 1000);
+
+  // 1. Codex >=6 .jsonl.zst files (triggers lib/zst-worker.mjs pool)
+  if (typeof zlib.zstdCompressSync === 'function') {
+    const archDir = path.join(home, '.codex', 'archived_sessions');
+    fs.mkdirSync(archDir, { recursive: true });
+    for (let i = 0; i < 6; i++) {
+      const sid = `44444444-4444-4444-8444-${String(i).padStart(12, '0')}`;
+      const body = [
+        JSON.stringify({ type: 'session_meta', payload: { id: sid, cwd: `D:/work/ZstPool${i % 2}` } }),
+        JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+        JSON.stringify({ timestamp: ts10, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 400, cached_input_tokens: 100, output_tokens: 50, reasoning_output_tokens: 10, total_tokens: 450 } } } }),
+      ].join('\n') + '\n';
+      fs.writeFileSync(
+        path.join(archDir, `rollout-${yy}-${mm}-${dd}T10-00-0${i}-${sid}.jsonl.zst`),
+        zlib.zstdCompressSync(Buffer.from(body, 'utf8')),
+      );
+    }
+  }
+
+  // 2. Antigravity >=5 conversations/*.db files (triggers lib/agy-db-worker.mjs pool + lazy steps skip)
+  const convDir = path.join(home, '.gemini', 'antigravity', 'conversations');
+  fs.mkdirSync(convDir, { recursive: true });
+  const pbVarint = v => {
+    let n = BigInt(v);
+    const out = [];
+    do { let b = Number(n & 0x7fn); n >>= 7n; if (n > 0n) b |= 0x80; out.push(b); } while (n > 0n);
+    return Buffer.from(out);
+  };
+  const pbTag = (f, wt) => pbVarint((BigInt(f) << 3n) | BigInt(wt));
+  const pbU = (f, v) => Buffer.concat([pbTag(f, 0), pbVarint(v)]);
+  const pbB = (f, b) => Buffer.concat([pbTag(f, 2), pbVarint(b.length), b]);
+  const pbS = (f, s) => pbB(f, Buffer.from(s, 'utf8'));
+
+  for (let i = 0; i < 5; i++) {
+    const dbFile = path.join(convDir, `agy-pool-${i}.db`);
+    const adb = new DatabaseSync(dbFile);
+    adb.exec(`
+      CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+      CREATE TABLE trajectory_metadata_blob (id INTEGER PRIMARY KEY, data BLOB);
+    `);
+    const uri = process.platform === 'win32' ? `file:///d%3A/work/AgyPool${i % 2}` : `/work/AgyPool${i % 2}`;
+    adb.prepare('INSERT INTO trajectory_metadata_blob (id, data) VALUES (1, ?)').run(
+      Buffer.concat([pbB(1, pbS(1, uri)), pbB(2, pbU(1, sec10))]),
+    );
+    const usage = Buffer.concat([pbU(2, 1000), pbU(3, 200), pbU(5, 500), pbS(11, `resp-pool-${i}`)]);
+    const gen9 = pbB(4, pbU(1, sec10));
+    const cm = Buffer.concat([pbB(4, usage), pbB(9, gen9), pbS(19, 'gemini-4-neon')]);
+    adb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (0, ?)').run(pbB(1, cm));
+    adb.close();
+  }
+
+  // 3. LM Studio log with unclosed 100KB `"usage": { ...` followed by valid usage (must finish in O(N))
+  const lmDir = path.join(home, '.lmstudio', 'server-logs');
+  fs.mkdirSync(lmDir, { recursive: true });
+  const lmLog = `[${today} 10:15:00] "model": "qwen2.5-coder" "usage": { ${'a'.repeat(100_000)}\n[${today} 10:16:00] "usage": {"prompt_tokens": 300, "completion_tokens": 50}\n`;
+  fs.writeFileSync(path.join(lmDir, 'server.log'), lmLog, 'utf8');
+
+  // 4. Copilot SQLite DB for incremental rowid resume
+  const copDir = path.join(home, '.copilot');
+  fs.mkdirSync(copDir, { recursive: true });
+  const copDbPath = path.join(copDir, 'session-store.db');
+  const copDb = new DatabaseSync(copDbPath);
+  copDb.exec(`
+    CREATE TABLE assistant_usage_events (
+      id INTEGER PRIMARY KEY, session_id TEXT, model TEXT, copilot_usage_model TEXT,
+      input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER,
+      reasoning_tokens INTEGER, total_nano_aiu INTEGER, created_at TEXT
+    );
+  `);
+  copDb.prepare('INSERT INTO assistant_usage_events VALUES (1, ?, ?, ?, 100, 20, 0, 0, 0, 0, ?)').run('cop-s1', 'gpt-4.1', 'gpt-4.1', ts10);
+  copDb.close();
+
+  const idx = new NativeIndexer({ dir: cacheDir, home, log: quiet });
+  t.after(() => idx.dispose());
+
+  const tLm = Date.now();
+  await idx.sync({ clients: ['codex', 'antigravity', 'lmstudio', 'copilot'], sinceDate: today, untilDate: today });
+  assert.ok(Date.now() - tLm < 5000, 'worker pools + LM Studio O(N) guard finish quickly');
+
+  if (typeof zlib.zstdCompressSync === 'function') {
+    const gCodex = idx.queryGraph({ clients: ['codex'], sinceDate: today, untilDate: today });
+    assert.equal(gCodex.contributions[0]?.totals.tokens, 6 * 450, 'all 6 .zst files decoded in parallel pool');
+  }
+  const gAgy = idx.queryGraph({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.equal(gAgy.contributions[0]?.totals.tokens, 5 * 1700, 'all 5 antigravity DBs decoded in parallel pool without steps table');
+  const gLm = idx.queryGraph({ clients: ['lmstudio'], sinceDate: today, untilDate: today });
+  assert.equal(gLm.contributions[0]?.totals.tokens, 350, 'LM Studio skipped unclosed brace and parsed valid usage');
+
+  // querySessions verification
+  const sessions = idx.querySessions({ clients: ['antigravity'], sinceDate: today, untilDate: today });
+  assert.equal(sessions.length, 5);
+  assert.equal(sessions[0].totalTokens, 1700);
+  assert.equal(sessions[0].primaryModel, 'gemini-4-neon');
+
+  // Copilot incremental rowid resume (append row 2 -> total becomes 120 + 230 = 350, no double-count!)
+  const copDb2 = new DatabaseSync(copDbPath);
+  copDb2.prepare('INSERT INTO assistant_usage_events VALUES (2, ?, ?, ?, 200, 30, 0, 0, 0, 0, ?)').run('cop-s1', 'gpt-4.1', 'gpt-4.1', ts10);
+  copDb2.close();
+  const futureTime = new Date(Date.now() + 5000);
+  fs.utimesSync(copDbPath, futureTime, futureTime);
+  await idx.sync({ clients: ['copilot'], sinceDate: today, untilDate: today });
+  const gCop = idx.queryGraph({ clients: ['copilot'], sinceDate: today, untilDate: today });
+  assert.equal(gCop.contributions[0]?.totals.tokens, 350, 'copilot incremental rowid resume appends only new row');
+
+  // Pricing lookup memoization & resetPricingCache
+  resetPricingCache();
+  const p1 = lookupModelPricing('gpt-6.3-astra');
+  const p2 = lookupModelPricing('gpt-6.3-astra');
+  assert.strictEqual(p1, p2, 'lookupModelPricing returns memoized reference');
+  resetPricingCache();
+  const p3 = lookupModelPricing('gpt-6.3-astra');
+  assert.deepEqual(p1, p3);
+});
+
+test('SQLite v1 -> v2 in-place migration preserves all rows/cursors losslessly, normalizes file_id/ws_id, enables incremental auto_vacuum, and compacts state_json', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const dbPath = path.join(cacheDir, 'index-v1.sqlite');
+  const today = todayDateLocal();
+
+  // Seed authentic legacy v1 SQLite database (auto_vacuum=0, repeated file_path & workspace strings, long seenIds/seenKeys)
+  const v1 = new DatabaseSync(dbPath);
+  v1.exec(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE file_cursors (
+      file_path TEXT PRIMARY KEY,
+      client TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      mtime_ms REAL NOT NULL,
+      byte_offset INTEGER NOT NULL DEFAULT 0,
+      state_json TEXT
+    );
+    CREATE TABLE usage_hourly (
+      file_path TEXT NOT NULL,
+      date TEXT NOT NULL,
+      hour TEXT NOT NULL,
+      client TEXT NOT NULL,
+      model TEXT NOT NULL,
+      workspace TEXT NOT NULL DEFAULT '',
+      session_id TEXT NOT NULL DEFAULT '',
+      input INTEGER NOT NULL DEFAULT 0,
+      output INTEGER NOT NULL DEFAULT 0,
+      cache_read INTEGER NOT NULL DEFAULT 0,
+      cache_write INTEGER NOT NULL DEFAULT 0,
+      reasoning INTEGER NOT NULL DEFAULT 0,
+      messages INTEGER NOT NULL DEFAULT 0,
+      cost REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY (file_path, date, hour, client, model, workspace, session_id)
+    );
+    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+  `);
+  const longSeenId = 'response_uuid_very_long_identifier_1234567890abcdef_extra';
+  const longSeenKey = 'openclaw-evt-99999999-aaaa-bbbb-cccc:2026-12-20T10:00:00.000Z:1200:300';
+  v1.prepare('INSERT INTO meta VALUES (?, ?)').run('codex_parser_version', '4');
+  v1.prepare('INSERT INTO meta VALUES (?, ?)').run('antigravity_parser_version', '3');
+  v1.prepare('INSERT INTO meta VALUES (?, ?)').run('opencode_parser_version', '2');
+  v1.prepare('INSERT INTO meta VALUES (?, ?)').run('synced_since:antigravity', 'ALL');
+  v1.prepare('INSERT INTO meta VALUES (?, ?)').run('synced_since:codex', 'ALL');
+
+  const fpAgy = 'C:/Users/Test/.gemini/antigravity/conversations/conv-v1.db';
+  const fpCodex = 'C:/Users/Test/.codex/sessions/2026/12/20/rollout-v1.jsonl';
+  v1.prepare('INSERT INTO file_cursors VALUES (?, ?, ?, ?, ?, ?)').run(
+    fpAgy, 'antigravity', 4096, 1700000000000, 10,
+    JSON.stringify({ lastGenIdx: 10, workspace: 'D:/Work/ProjA', seenIds: [longSeenId] }),
+  );
+  v1.prepare('INSERT INTO file_cursors VALUES (?, ?, ?, ?, ?, ?)').run(
+    fpCodex, 'codex', 2048, 1700000000000, 2048,
+    JSON.stringify({ sessionId: 'sid-c1', cwd: 'D:/Work/ProjA', seenKeys: [longSeenKey] }),
+  );
+  v1.prepare('INSERT INTO usage_hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    fpAgy, today, '10:00', 'antigravity', 'gemini-4-neon', 'D:/Work/ProjA', 'conv-v1', 1000, 200, 3000, 100, 50, 3, 1.25,
+  );
+  v1.prepare('INSERT INTO usage_hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    fpCodex, today, '11:00', 'codex', 'gpt-6.3-astra', 'D:/Work/ProjA', 'sid-c1', 500, 100, 1500, 0, 25, 2, 0.75,
+  );
+  v1.close();
+
+  // Open with NativeIndexer -> triggers lossless in-place v1 -> v2 migration
+  const idx = new NativeIndexer({ dir: cacheDir, home, log: quiet });
+  t.after(() => idx.dispose());
+
+  assert.equal(idx.getSyncedSince('antigravity'), 'ALL');
+  assert.equal(idx.getSyncedSince('codex'), 'ALL');
+
+  const graph = idx.queryGraph({ sinceDate: today, untilDate: today });
+  assert.equal(graph.contributions.length, 1);
+  assert.equal(graph.contributions[0].totals.tokens, 4350 + 2125, 'preserves 100% of tokens across v1 -> v2 migration');
+
+  const ws = idx.queryWorkspaces({ sinceDate: today, untilDate: today });
+  assert.equal(ws.length, 2, 'preserves normalized workspaces');
+  assert.equal(ws[0].workspaceKey, 'D:/Work/ProjA');
+
+  const sess = idx.querySessions({ sinceDate: today, untilDate: today });
+  assert.equal(sess.length, 2);
+  assert.equal(sess[0].workspace, 'D:/Work/ProjA');
+
+  // Inspect migrated physical schema directly (v1 -> v2 -> v3 with timing columns)
+  const db = idx._ensureDb();
+  assert.equal(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value, '3');
+  assert.equal(Number(db.prepare('PRAGMA auto_vacuum').get()?.auto_vacuum), 2, 'auto_vacuum upgraded to INCREMENTAL (2)');
+  const uCols = db.prepare('PRAGMA table_info(usage_hourly)').all().map(c => c.name);
+  assert.ok(uCols.includes('file_id') && uCols.includes('ws_id') && !uCols.includes('file_path') && !uCols.includes('workspace'));
+  assert.ok(uCols.includes('gen_ms') && uCols.includes('ttft_ms') && uCols.includes('timed_tokens') && uCols.includes('timed_calls'));
+  const agyCur = idx._getCursor(fpAgy);
+  assert.ok(agyCur && Number.isInteger(agyCur.fileId));
+  assert.ok(agyCur.state.seenIds[0].length <= 13 && agyCur.state.seenIds[0] !== longSeenId, 'compacts long seenIds via 64-bit base36 hash');
+  const codexCur = idx._getCursor(fpCodex);
+  assert.ok(codexCur.state.seenKeys[0].length <= 13 && codexCur.state.seenKeys[0] !== longSeenKey, 'compacts long seenKeys via 64-bit base36 hash');
+
+  // Checkpoint WAL + incremental vacuum should succeed cleanly
+  idx.checkpointWal(true);
+});
+
+test('SQLite schema v3 extracts native timing (Codex, Antigravity proto f11/f12, OpenCode, DSH) and feeds throughput + timeMetrics', async t => {
+  const { home, cacheDir } = makeTempEnv();
+  const today = todayDateLocal();
+  const yesterday = shiftDateLocal(today, -1);
+  const [yy, mm, dd] = today.split('-');
+
+  // 1. Codex rollout with turn_context + token_usage_record + 25s local tool delay before token_count (5s API, 500 gen tok = 100 tok/s, NOT 500/30s = 16.7 tok/s!)
+  const codexDir = path.join(home, '.codex', 'sessions', yy, mm, dd);
+  fs.mkdirSync(codexDir, { recursive: true });
+  const tStart = new Date(`${today}T10:00:00.000Z`).toISOString();
+  const tApiDone = new Date(`${today}T10:00:05.000Z`).toISOString();
+  const tAfterTool = new Date(`${today}T10:00:30.000Z`).toISOString();
+  const codexSid = '01a2bbbb-1111-2222-3333-444455556666';
+  fs.writeFileSync(path.join(codexDir, `rollout-${today}T10-00-00-${codexSid}.jsonl`), [
+    JSON.stringify({ timestamp: tStart, type: 'session_meta', payload: { id: codexSid, cwd: 'D:/work/PerfProj', model: 'gpt-6.3-astra' } }),
+    JSON.stringify({ timestamp: tStart, type: 'turn_context', payload: { model: 'gpt-6.3-astra' } }),
+    JSON.stringify({ timestamp: tApiDone, type: 'token_usage_record', payload: { model: 'gpt-6.3-astra', usage: { output_tokens: 500, reasoning_output_tokens: 200 } } }),
+    JSON.stringify({ timestamp: tAfterTool, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 4000, cached_input_tokens: 3000, cache_write_input_tokens: 0, output_tokens: 500, reasoning_output_tokens: 200, total_tokens: 4500 } } } }),
+  ].join('\n') + '\n');
+
+  // 2. Antigravity conversations/*.db with protobuf cm.f11 (TTFT = 2.0s) and cm.f12 (decode = 4.0s, 800 gen tokens = 200 tok/s)
+  const encVarint = v => {
+    let x = BigInt(v);
+    const out = [];
+    while (x >= 0x80n) { out.push(Number((x & 0x7fn) | 0x80n)); x >>= 7n; }
+    out.push(Number(x));
+    return Buffer.from(out);
+  };
+  const encFieldVarint = (f, v) => Buffer.concat([encVarint((f << 3) | 0), encVarint(v)]);
+  const encFieldBytes = (f, buf) => Buffer.concat([encVarint((f << 3) | 2), encVarint(buf.length), buf]);
+  const encDur = (sec, ns = 0) => Buffer.concat([encFieldVarint(1, sec), ...(ns ? [encFieldVarint(2, ns)] : [])]);
+  const evSec = Math.floor(Date.parse(`${today}T10:05:00Z`) / 1000);
+  const usageBuf = Buffer.concat([
+    encFieldVarint(2, 5000),  // input
+    encFieldVarint(3, 800),   // totalOut
+    encFieldVarint(5, 20000), // cacheRead
+    encFieldVarint(9, 300),   // reasoning
+    encFieldVarint(10, 500),  // respOut
+    encFieldBytes(11, Buffer.from('resp-timing-1')),
+  ]);
+  const gen9Buf = encFieldBytes(4, encDur(evSec, 0));
+  const cmBuf = Buffer.concat([
+    encFieldBytes(4, usageBuf),
+    encFieldBytes(9, gen9Buf),
+    encFieldBytes(11, encDur(2, 0)), // exact TTFT = 2000ms
+    encFieldBytes(12, encDur(4, 0)), // exact decode = 4000ms -> 800 / 4s = 200 tok/s
+    encFieldBytes(19, Buffer.from('gemini-4-carbon')),
+  ]);
+  const rowBlob = encFieldBytes(1, cmBuf);
+  const agyConvDir = path.join(home, '.gemini', 'antigravity', 'conversations');
+  fs.mkdirSync(agyConvDir, { recursive: true });
+  const agyDb = new DatabaseSync(path.join(agyConvDir, 'agy-timed-1.db'));
+  agyDb.exec('CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB)');
+  agyDb.prepare('INSERT INTO gen_metadata VALUES (?, ?)').run(1, rowBlob);
+  agyDb.close();
+
+  // 3. OpenCode message with time.created -> time.completed (2.5s for 250 tokens = 100 tok/s)
+  const ocDir = path.join(home, '.local', 'share', 'opencode');
+  fs.mkdirSync(ocDir, { recursive: true });
+  const ocStart = Date.parse(`${today}T10:10:00.000Z`);
+  const ocDb = new DatabaseSync(path.join(ocDir, 'opencode.db'));
+  ocDb.exec('CREATE TABLE session (id TEXT PRIMARY KEY, directory TEXT); CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, data TEXT);');
+  ocDb.prepare('INSERT INTO session VALUES (?, ?)').run('oc-t1', 'D:/work/OcPerf');
+  ocDb.prepare('INSERT INTO message VALUES (?, ?, ?, ?)').run(
+    'oc-m1', 'oc-t1', ocStart,
+    JSON.stringify({ modelID: 'deepseek-chat', time: { created: ocStart, completed: ocStart + 2500 }, tokens: { input: 1000, output: 200, reasoning: 50, cache: { read: 500, write: 0 } } }),
+  );
+  ocDb.close();
+
+  // 4. Multi-day DSH session: yesterday's daily summary MUST NOT fabricate a synthetic '12:00' hourly bucket
+  const dshV3 = path.join(home, '.dsh', 'storages', 'dsh-context', 'overview-cache.v3');
+  fs.mkdirSync(dshV3, { recursive: true });
+  const msToday = Date.parse(`${today}T14:20:00`);
+  fs.writeFileSync(path.join(dshV3, 'shard-00.json'), JSON.stringify({
+    format: 3,
+    savedAt: msToday,
+    sessions: [{
+      materialization: {
+        facts: { id: 'dsh-multi-1', createdAt: msToday, cwd: 'D:\\work\\DshMulti', origin: 'main' },
+        title: 'Multi-day DSH',
+        values: {
+          sessionListMetadata: { blank: false },
+          contextTimeline: { model: 'deepseek-v4', generatedReasoning: 0, timing: { speedTokens: 1000, speedMs: 10000, ttftMs: 1200, calls: 2 } },
+          contextActivity: {
+            days: {
+              [yesterday]: { tokens: 5000, requests: 1, cost: { deepseek: { 'deepseek-v4': { peak: { uncached: 4000, cacheRead: 0, cacheWrite: 0, output: 1000 } } } } },
+              [today]: { tokens: 5000, requests: 1, cost: { deepseek: { 'deepseek-v4': { peak: { uncached: 4000, cacheRead: 0, cacheWrite: 0, output: 1000 } } } } },
+            },
+          },
+        },
+      },
+      identity: { mtimeMs: msToday },
+    }],
+  }));
+
+  const idx = new NativeIndexer({ dir: cacheDir, home, log: quiet });
+  t.after(() => idx.dispose());
+  await idx.sync({ clients: ['codex', 'antigravity', 'opencode', 'dsh'], fullHistory: true });
+
+  const tp = idx.queryThroughput({ clients: ['codex', 'antigravity', 'opencode', 'dsh'], sinceDate: today, untilDate: today });
+  assert.ok(Math.abs(tp['codex\0gpt-6.3-astra'].tokensPerSec - 100) < 0.5, 'Codex native throughput = 100 tok/s');
+  assert.ok(Math.abs(tp['antigravity\0gemini-4-carbon'].tokensPerSec - 200) < 0.5, 'Antigravity cm.f12 decode throughput = 200 tok/s');
+  assert.equal(tp['antigravity\0gemini-4-carbon'].avgTtftMs, 2000, 'Antigravity cm.f11 TTFT = 2000ms');
+  assert.ok(Math.abs(tp['opencode\0deepseek-chat'].tokensPerSec - 100) < 0.5, 'OpenCode t_completed - t_created throughput = 100 tok/s');
+  assert.ok(Math.abs(tp['dsh\0deepseek-v4'].tokensPerSec - 100) < 0.5, 'DSH native throughput = 100 tok/s');
+
+  // Verify querySessions exposes timing for TaskStream
+  const sessions = idx.querySessions({ clients: ['antigravity', 'codex'], sinceDate: today, untilDate: today });
+  const agySess = sessions.find(s => s.client === 'antigravity');
+  assert.equal(agySess.genMs, 4000);
+  assert.equal(agySess.ttftMs, 2000);
+  assert.equal(agySess.timedTokens, 800);
+
+  // Verify queryTimeMetrics returns real non-zero active time & session count
+  const tm = idx.queryTimeMetrics({ clients: ['codex', 'antigravity', 'opencode', 'dsh'], sinceDate: today, untilDate: today });
+  assert.ok(tm && tm.session_count >= 4, 'queryTimeMetrics counts distinct active sessions');
+  assert.ok(tm.total_active_time_ms >= 5000 + 6000 + 2500, 'queryTimeMetrics sums real active generation + TTFT ms');
+  assert.ok(tm.max_concurrent_sessions >= 1);
+
+  // Verify DSH yesterday daily-only row is in queryGraph but excluded from synthetic 12:00 queryHourly!
+  const dshYestHourly = idx.queryHourly({ clients: ['dsh'], sinceDate: yesterday, untilDate: yesterday });
+  assert.equal(dshYestHourly.entries.length, 0, 'multi-day DSH past day omits synthetic 12:00 hourly bucket');
+  const dshTodayHourly = idx.queryHourly({ clients: ['dsh'], sinceDate: today, untilDate: today });
+  assert.equal(dshTodayHourly.entries.length, 1, 'DSH session with matching today mtime records its real hour');
+  assert.ok(dshTodayHourly.entries[0].hour.endsWith(' 14:00'), 'records actual local hour 14:00 instead of hardcoded 12:00');
 });

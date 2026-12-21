@@ -12,7 +12,7 @@ Local multi-agent token usage and telemetry dashboard for DeepSeek Harness (DSH)
 |---|---|---|---|---|
 | **DeepSeek Harness** | `dsh` | **Native (SQLite)** | `~/.dsh/storages/dsh-context/overview-cache.{v3,v1}` | Mtime-cached JSON snapshot |
 | **OpenAI Codex** | `codex` | **Native (SQLite)** | `~/.codex/sessions/YYYY/MM/DD/*.jsonl` | Incremental byte-offset delta + binary seek |
-| **Antigravity** | `antigravity` | **Native (SQLite)** | `~/.gemini/antigravity/{conversation_summaries.db,brain/*/logs/transcript.jsonl}` | Incremental byte-offset + oversized-line regex |
+| **Antigravity** | `antigravity` | **Native (SQLite)** | `~/.gemini/antigravity/{conversations/*.db,conversation_summaries.db,brain/*/logs/transcript.jsonl}` | Streaming protobuf SQLite (with exact TTFT/decode timing) + transcript fallback |
 | **Claude Code** | `claude` | **Native (SQLite)** | `~/.claude/projects/**/*.jsonl` | Incremental byte-offset + `message.id` dedupe |
 | **Gemini CLI** | `gemini` | **Native (SQLite)** | `~/.gemini/tmp/*/chats/*.json` | Mtime-cached JSON snapshot |
 | **OpenCode** | `opencode` | **Native (SQLite)** | `opencode*.db` / `storage/message/**/*.json` | Read-only SQLite + JSON snapshot |
@@ -41,7 +41,7 @@ Local multi-agent token usage and telemetry dashboard for DeepSeek Harness (DSH)
 - **From CLI (`dsh web` or custom profile):**
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.3.1/dsh-tokscale-usage-1.3.1.tgz
+dsh plugin --profile <profile> add https://github.com/XS-dev/dsh-tokscale-usage/releases/download/v1.3.2/dsh-tokscale-usage-1.3.2.tgz
 ```
 
 ## Features

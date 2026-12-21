@@ -2,9 +2,11 @@
 // Registers the `tokscale_usage` agent tool, `/tokscale` slash command, and JSON
 // API routes backing the native sidebar Usage Insights studio (`client.js`).
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { Store, canonicalClient } from './lib/store.mjs';
+import { NATIVE_HARNESSES } from './lib/native-indexer.mjs';
 import { formatSummary } from './lib/views.mjs';
-import { resolveTokscaleBin, clientsForBin } from './lib/tokscale.mjs';
+import { ALL_CLIENTS, resolveTokscaleBin, clientsForBin } from './lib/tokscale.mjs';
 import { probeSources } from './lib/sources.mjs';
 
 export const name = 'dsh-tokscale-usage';
@@ -108,25 +110,64 @@ function guardRequest(ctx, webServer, req, res) {
   return true;
 }
 
-function sendJson(res, code, obj, req) {
-  const body = JSON.stringify(obj);
-  if (code === 200 && req?.headers?.['if-none-match']) {
-    const etag = 'W/"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 20) + '"';
-    if (req.headers['if-none-match'] === etag) {
-      res.writeHead(304, { 'cache-control': 'no-store', etag });
-      res.end();
-      return;
+// Cache serialized JSON, weak ETag, and lazily-compressed br/gzip buffers by payload object identity
+// so repeated polling hits against Store._richCache avoid JSON.stringify + SHA-1 + compression recomputation.
+const jsonResponseCache = new WeakMap();
+
+function serializeJsonCached(obj, wantEtag) {
+  if (obj && typeof obj === 'object') {
+    let entry = jsonResponseCache.get(obj);
+    if (!entry) {
+      const body = JSON.stringify(obj);
+      entry = { body, etag: null, brBuf: null, gzipBuf: null };
+      jsonResponseCache.set(obj, entry);
     }
-    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', etag });
-    res.end(body);
+    if (wantEtag && !entry.etag) {
+      entry.etag = 'W/"' + crypto.createHash('sha1').update(entry.body).digest('hex').slice(0, 20) + '"';
+    }
+    return entry;
+  }
+  const body = JSON.stringify(obj);
+  const etag = wantEtag ? 'W/"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 20) + '"' : null;
+  return { body, etag, brBuf: null, gzipBuf: null };
+}
+
+function sendJson(res, code, obj, req) {
+  const wantEtag = code === 200 && Boolean(req?.headers);
+  const entry = serializeJsonCached(obj, wantEtag);
+  if (wantEtag && req.headers['if-none-match'] && req.headers['if-none-match'] === entry.etag) {
+    res.writeHead(304, { 'cache-control': 'no-store', etag: entry.etag });
+    res.end();
     return;
   }
   const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-  if (code === 200 && req?.headers) {
-    headers.etag = 'W/"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 20) + '"';
+  if (entry.etag) headers.etag = entry.etag;
+  const acceptEnc = code === 200 && entry.body.length > 2048 ? String(req?.headers?.['accept-encoding'] || '') : '';
+  if (acceptEnc && /\bbr\b/i.test(acceptEnc) && typeof zlib.brotliCompressSync === 'function') {
+    if (!entry.brBuf) {
+      entry.brBuf = zlib.brotliCompressSync(Buffer.from(entry.body, 'utf8'), {
+        params: {
+          [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT,
+          [zlib.constants.BROTLI_PARAM_QUALITY]: 4,
+        },
+      });
+    }
+    headers['content-encoding'] = 'br';
+    headers.vary = 'accept-encoding';
+    res.writeHead(code, headers);
+    res.end(entry.brBuf);
+    return;
+  }
+  if (acceptEnc && /\bgzip\b/i.test(acceptEnc)) {
+    if (!entry.gzipBuf) entry.gzipBuf = zlib.gzipSync(Buffer.from(entry.body, 'utf8'), { level: 4 });
+    headers['content-encoding'] = 'gzip';
+    headers.vary = 'accept-encoding';
+    res.writeHead(code, headers);
+    res.end(entry.gzipBuf);
+    return;
   }
   res.writeHead(code, headers);
-  res.end(body);
+  res.end(entry.body);
 }
 
 export function apply(ctx, config = {}) {
@@ -214,15 +255,27 @@ export function apply(ctx, config = {}) {
   if (webServer?.register) {
     const readBodyJson = req => new Promise((resolve, reject) => {
       let raw = '';
+      let settled = false;
       req.on?.('data', chunk => {
+        if (settled) return;
         raw += chunk;
-        if (raw.length > 65536) reject(new Error('request body too large'));
+        if (raw.length > 65536) {
+          settled = true;
+          try { req.destroy?.(); } catch { /* ignore */ }
+          reject(new Error('request body too large'));
+        }
       });
       req.on?.('end', () => {
+        if (settled) return;
+        settled = true;
         if (!raw.trim()) { resolve({}); return; }
         try { resolve(JSON.parse(raw)); } catch { reject(new Error('invalid JSON body')); }
       });
-      req.on?.('error', reject);
+      req.on?.('error', err => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      });
       if (typeof req.on !== 'function') resolve(req.body && typeof req.body === 'object' ? req.body : {});
     });
 
@@ -266,12 +319,19 @@ export function apply(ctx, config = {}) {
         try {
           const result = await probeSources({ home: cfg.home });
           let allClients = [];
-          try { allClients = [...new Set(clientsForBin(bin).split(',').filter(Boolean).map(canonicalClient))]; }
-          catch (e) { allClients = [...new Set(result.candidates.map(c => canonicalClient(c.client)))]; result.catalogError = e.message; }
+          try { allClients = [...new Set([...NATIVE_HARNESSES, ...clientsForBin(bin).split(',').filter(Boolean).map(canonicalClient)])]; }
+          catch (e) {
+            allClients = [...new Set([
+              ...NATIVE_HARNESSES,
+              ...ALL_CLIENTS.split(',').filter(Boolean).map(canonicalClient),
+              ...result.candidates.map(c => canonicalClient(c.client)),
+            ])];
+            result.catalogError = e.message;
+          }
           result.allClients = allClients;
           result.scope = store.getScope();
           result.clients = store.scopedCatalogClients(allClients);
-          sendJson(res, 200, result);
+          sendJson(res, 200, result, req);
         }
         catch (e) { sendJson(res, 500, { error: e?.message || String(e) }); }
       },
@@ -295,6 +355,11 @@ export function apply(ctx, config = {}) {
       if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }); res.end(); return; }
       if (!guardRequest(ctx, webServer, req, res)) return;
       const params = new URL(req.url, 'http://localhost').searchParams;
+      const range = params.get('range') || 'month';
+      if (!['today', 'yesterday', 'days3', 'week', 'month', 'year', 'all', 'custom'].includes(range)) {
+        sendJson(res, 400, { error: 'invalid tokscale range' });
+        return;
+      }
       const id = params.get('requestId');
       if (id && !validId(id)) { sendJson(res, 400, { error: 'invalid request id' }); return; }
       if (id && requests.has(id)) { sendJson(res, 409, { error: 'request id already active' }); return; }
@@ -340,7 +405,7 @@ export function apply(ctx, config = {}) {
       handler: (req, res) => {
         if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }); res.end(); return; }
         if (!guardRequest(ctx, webServer, req, res)) return;
-        sendJson(res, 200, store.progressStatus());
+        sendJson(res, 200, store.progressStatus(), req);
       },
     }));
 
@@ -350,13 +415,18 @@ export function apply(ctx, config = {}) {
         if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }); res.end(); return; }
         if (!guardRequest(ctx, webServer, req, res)) return;
         const params = new URL(req.url, 'http://localhost').searchParams;
+        const range = params.get('range') || 'today';
+        if (!['today', 'yesterday', 'days3', 'week', 'month', 'year', 'all', 'custom'].includes(range)) {
+          sendJson(res, 400, { error: 'invalid tokscale range' });
+          return;
+        }
         void store.startProgressiveRefresh({
           client: params.get('client') || 'all',
-          range: params.get('range') || 'today',
+          range,
           since: params.get('since') || undefined,
           until: params.get('until') || undefined,
           discoverAll: params.get('discoverAll') === '1' || params.get('discoverAll') === 'true',
-        });
+        }).catch(err => log.warn?.(`tokscale-usage progressive-refresh failed: ${err?.message || err}`));
         sendJson(res, 202, { ok: true, progress: store.progressStatus() });
       },
     }));

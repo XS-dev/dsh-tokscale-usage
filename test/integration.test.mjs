@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+import zlib from 'node:zlib';
 import { apply, name, inject } from '../index.mjs';
 
 const workRoot = fileURLToPath(new URL('./.work/integration/', import.meta.url));
@@ -167,6 +168,92 @@ test('tool + command degrade gracefully when no data is available', async () => 
   const cmdOut = await regs.commands[0].handler();
   assert.equal(cmdOut.kind, 'error');
   assert.match(cmdOut.text, /tokscale:/);
+
+  effects[0].fn()();
+});
+
+test('sendJson caches ETag by payload object identity and serves gzip when accepted on >2KB JSON', async () => {
+  const { ctx, regs, effects } = mockCtx();
+  const { store } = apply(ctx, { tokscaleBin: MISSING_BIN });
+  const bigPayload = {
+    metrics: { totalTokens: 999_999, entries: Array.from({ length: 60 }, (_, i) => ({ client: 'codex', model: `model-${i}`, input: 1000 + i })) },
+    meta: { updatedAt: 456 },
+  };
+  store.query = async () => bigPayload;
+
+  const r1 = res();
+  await route(regs, '/tokscale-usage/cached-report').handler({
+    method: 'GET',
+    url: '/tokscale-usage/cached-report?range=today',
+    headers: { host: '127.0.0.1:64830', 'accept-encoding': 'gzip, deflate' },
+  }, r1);
+  assert.equal(r1.code, 200);
+  assert.equal(r1.hdr['content-encoding'], 'gzip');
+  assert.equal(r1.hdr.vary, 'accept-encoding');
+  assert.ok(Buffer.isBuffer(r1.body));
+  const decoded = JSON.parse(zlib.gunzipSync(r1.body).toString('utf8'));
+  assert.equal(decoded.metrics.totalTokens, 999_999);
+  assert.ok(r1.hdr.etag);
+
+  const r2 = res();
+  await route(regs, '/tokscale-usage/cached-report').handler({
+    method: 'GET',
+    url: '/tokscale-usage/cached-report?range=today',
+    headers: { host: '127.0.0.1:64830', 'accept-encoding': 'gzip', 'if-none-match': r1.hdr.etag },
+  }, r2);
+  assert.equal(r2.code, 304);
+  assert.equal(r2.body, undefined);
+
+  // Negotiates Brotli (br) ahead of gzip when accepted on >2KB JSON
+  if (typeof zlib.brotliDecompressSync === 'function') {
+    const r3 = res();
+    await route(regs, '/tokscale-usage/cached-report').handler({
+      method: 'GET',
+      url: '/tokscale-usage/cached-report?range=today',
+      headers: { host: '127.0.0.1:64830', 'accept-encoding': 'gzip, deflate, br' },
+    }, r3);
+    assert.equal(r3.code, 200);
+    assert.equal(r3.hdr['content-encoding'], 'br');
+    assert.equal(r3.hdr.vary, 'accept-encoding');
+    assert.ok(Buffer.isBuffer(r3.body));
+    const decodedBr = JSON.parse(zlib.brotliDecompressSync(r3.body).toString('utf8'));
+    assert.equal(decodedBr.metrics.totalTokens, 999_999);
+    assert.equal(r3.hdr.etag, r1.hdr.etag, 'reuses cached ETag across br and gzip encodings');
+  }
+
+  // /tokscale-usage/status supports ETag and 304 Not Modified
+  const s1 = res();
+  route(regs, '/tokscale-usage/status').handler({
+    method: 'GET',
+    url: '/tokscale-usage/status',
+    headers: { host: '127.0.0.1:64830' },
+  }, s1);
+  assert.equal(s1.code, 200);
+  assert.ok(s1.hdr.etag);
+  const s2 = res();
+  route(regs, '/tokscale-usage/status').handler({
+    method: 'GET',
+    url: '/tokscale-usage/status',
+    headers: { host: '127.0.0.1:64830', 'if-none-match': s1.hdr.etag },
+  }, s2);
+  assert.equal(s2.code, 304);
+
+  // Reject invalid range on rich report and progressive-refresh up front
+  const badRich = res();
+  await route(regs, '/tokscale-usage/report').handler({
+    method: 'GET',
+    url: '/tokscale-usage/report?rich=1&range=bogus_range',
+    headers: { host: '127.0.0.1:64830' },
+  }, badRich);
+  assert.equal(badRich.code, 400);
+
+  const badProg = res();
+  route(regs, '/tokscale-usage/progressive-refresh').handler({
+    method: 'POST',
+    url: '/tokscale-usage/progressive-refresh?range=bogus_range',
+    headers: { host: '127.0.0.1:64830', origin: 'http://127.0.0.1:64830' },
+  }, badProg);
+  assert.equal(badProg.code, 400);
 
   effects[0].fn()();
 });
